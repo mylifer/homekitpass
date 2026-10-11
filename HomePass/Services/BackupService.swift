@@ -1,0 +1,141 @@
+import Foundation
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Yedek dosyasının biçimi. Alan adları değiştirilmemeli; eski yedeklerin
+/// okunabilmesi için yeni alanlar isteğe bağlı eklenmelidir.
+struct BackupFile: Codable {
+    var formatVersion: Int = 1
+    var exportedAt: Date
+    var accessories: [Record]
+
+    struct Record: Codable {
+        var uuid: UUID
+        var name: String
+        var setupCode: String
+        var setupPayload: String?
+        var setupID: String?
+        var ecosystem: String
+        var category: Int
+        var manufacturer: String
+        var model: String
+        var room: String
+        var notes: String
+        var isFavorite: Bool
+        var createdAt: Date
+        var updatedAt: Date
+    }
+}
+
+enum BackupService {
+    struct ImportSummary {
+        var inserted = 0
+        var updated = 0
+        var skipped = 0
+    }
+
+    enum BackupError: LocalizedError {
+        case unsupportedVersion(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .unsupportedVersion(let version):
+                "Bu yedek dosyası daha yeni bir sürümle oluşturulmuş (biçim \(version))."
+            }
+        }
+    }
+
+    static func exportData(_ accessories: [Accessory]) throws -> Data {
+        let file = BackupFile(
+            exportedAt: Date(),
+            accessories: accessories.map { a in
+                BackupFile.Record(
+                    uuid: a.uuid, name: a.name, setupCode: a.setupCode,
+                    setupPayload: a.setupPayload, setupID: a.setupID,
+                    ecosystem: a.ecosystemRaw, category: a.categoryRaw,
+                    manufacturer: a.manufacturer, model: a.model, room: a.room,
+                    notes: a.notes, isFavorite: a.isFavorite,
+                    createdAt: a.createdAt, updatedAt: a.updatedAt
+                )
+            }
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(file)
+    }
+
+    /// Yedeği mevcut verilerle birleştirir: aynı kimlikli kayıt varsa daha yeni olan kazanır.
+    static func importData(_ data: Data, into context: ModelContext) throws -> ImportSummary {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let file = try decoder.decode(BackupFile.self, from: data)
+        guard file.formatVersion <= 1 else { throw BackupError.unsupportedVersion(file.formatVersion) }
+
+        let existing = try context.fetch(FetchDescriptor<Accessory>())
+        var byID: [UUID: Accessory] = [:]
+        for accessory in existing { byID[accessory.uuid] = accessory }
+
+        var summary = ImportSummary()
+        for record in file.accessories {
+            if let accessory = byID[record.uuid] {
+                guard record.updatedAt > accessory.updatedAt else {
+                    summary.skipped += 1
+                    continue
+                }
+                apply(record, to: accessory)
+                summary.updated += 1
+            } else {
+                let accessory = Accessory(uuid: record.uuid, name: record.name, setupCode: record.setupCode)
+                apply(record, to: accessory)
+                context.insert(accessory)
+                byID[record.uuid] = accessory
+                summary.inserted += 1
+            }
+        }
+        try context.save()
+        return summary
+    }
+
+    private static func apply(_ record: BackupFile.Record, to accessory: Accessory) {
+        accessory.name = record.name
+        accessory.setupCode = record.setupCode
+        accessory.setupPayload = record.setupPayload
+        accessory.setupID = record.setupID
+        accessory.ecosystemRaw = record.ecosystem
+        accessory.categoryRaw = record.category
+        accessory.manufacturer = record.manufacturer
+        accessory.model = record.model
+        accessory.room = record.room
+        accessory.notes = record.notes
+        accessory.isFavorite = record.isFavorite
+        accessory.createdAt = record.createdAt
+        accessory.updatedAt = record.updatedAt
+    }
+
+    static var defaultFileName: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return "HomePass-Yedek-\(formatter.string(from: Date()))"
+    }
+}
+
+/// `fileExporter` için JSON belge sarmalayıcısı.
+struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    var data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}

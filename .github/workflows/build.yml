@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode sürümü
+        run: xcodebuild -version
+      - name: Simülatör için derle
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project HomePass.xcodeproj \
+            -scheme HomePass \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+      - name: CloudKit bayrağıyla derle
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project HomePass.xcodeproj \
+            -scheme HomePass \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG CLOUDKIT_SYNC'
