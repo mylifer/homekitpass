@@ -1,0 +1,66 @@
+name: TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Daha önce kullanılmamış, artan derleme numarası"
+        required: true
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  upload:
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: macos-26
+    timeout-minutes: 40
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Xcode ve iOS SDK sürümlerini doğrula
+        run: |
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          test "${sdk%%.*}" -ge 26
+      - name: İmzala ve App Store Connect'e yükle
+        shell: bash
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Geçersiz derleme numarası"; exit 1; }
+          : "${TEAM:?APPLE_TEAM_ID eksik}" "${KEY_ID:?APP_STORE_CONNECT_KEY_ID eksik}"
+          : "${ISSUER:?APP_STORE_CONNECT_ISSUER_ID eksik}" "${PRIVATE_KEY:?APP_STORE_CONNECT_PRIVATE_KEY eksik}"
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/key.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$PRIVATE_KEY" > "$key"
+          unset PRIVATE_KEY
+          openssl pkey -in "$key" -noout
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+                -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          archive="$RUNNER_TEMP/HomePass.xcarchive"
+          xcodebuild archive -project HomePass.xcodeproj -scheme HomePass \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$archive" DEVELOPMENT_TEAM="$TEAM" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${auth[@]}"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          xcodebuild -exportArchive -archivePath "$archive" \
+            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" "${auth[@]}"
