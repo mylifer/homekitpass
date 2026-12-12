@@ -34,9 +34,8 @@ struct AccessoryListView: View {
         guard !query.isEmpty else { return matching }
         let digits = SetupCodeFormatter.digits(query)
         return matching.filter { a in
-            (!digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits)) ||
-
-            [a.homeName ?? "", a.name, a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
+            if !digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits) { return true }
+            return [a.homeName ?? "", a.name, a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
                 .contains { $0.localizedStandardContains(query) }
         }
     }

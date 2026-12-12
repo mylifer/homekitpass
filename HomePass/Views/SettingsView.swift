@@ -17,6 +17,7 @@ struct SettingsView: View {
     @State private var password = ""
     @State private var confirmation = ""
     @State private var passwordPrompt = false
+    @State private var submitted = false
     @State private var busy = false
     @State private var confirmPlain = false
     @State private var exportedAt = Date()
@@ -80,18 +81,30 @@ struct SettingsView: View {
             .confirmationDialog("Şifresiz yedek oluşturulsun mu?", isPresented: $confirmPlain, titleVisibility: .visible) {
                 Button("Şifresiz aktar", role: .destructive) { export(password: nil) }
             } message: { Text("Dosyaya erişebilen herkes kurulum kodlarını, ev bilgilerini ve fotoğrafları görebilir.") }
-            .alert(pending == nil ? "Yedek parolası belirle" : "Yedeğin kilidini aç", isPresented: $passwordPrompt) {
-                SecureField("Parola", text: $password)
-                if pending == nil { SecureField("Parola tekrarı", text: $confirmation) }
-                Button("Vazgeç", role: .cancel) { clearPrompt() }
-                Button("Devam") {
-                    let secret = password
-                    if let data = pending { restore(data, password: secret) }
-                    else { export(password: secret) }
-                    clearPrompt()
-                }.disabled(pending == nil ? (password.count < 10 || password != confirmation) : password.isEmpty)
-            } message: {
-                Text(pending == nil ? "En az 10 karakter kullan. Bu parola uygulamada saklanmaz." : "Bu dosyayı oluştururken kullandığın parolayı gir.")
+            .sheet(isPresented: $passwordPrompt, onDismiss: clearPrompt) {
+                NavigationStack {
+                    Form {
+                        Section {
+                            SecureField("Parola", text: $password)
+                            if pending == nil { SecureField("Parola tekrarı", text: $confirmation) }
+                        } footer: {
+                            Text(pending == nil ? "En az 10 karakter kullan. Parolan kaydedilmez ve kurtarılamaz." : "Bu dosyayı oluştururken kullandığın parolayı gir.")
+                        }
+                    }
+                    .navigationTitle(pending == nil ? "Yedek parolası" : "Yedeği aç")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Vazgeç") { passwordPrompt = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Devam") {
+                                submitted = true
+                                passwordPrompt = false
+                            }.disabled(pending == nil ? (password.count < 10 || password != confirmation) : password.isEmpty)
+                        }
+                    }
+                }.presentationDetents([.medium, .large])
             }
             .navigationTitle("Ayarlar")
             .navigationBarTitleDisplayMode(.inline)
@@ -130,6 +143,11 @@ struct SettingsView: View {
     }
 
     private func clearPrompt() {
+        if submitted {
+            if let data = pending { restore(data, password: password) }
+            else { export(password: password) }
+        }
+        submitted = false
         password = ""
         confirmation = ""
         pending = nil

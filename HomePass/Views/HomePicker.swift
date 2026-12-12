@@ -63,6 +63,7 @@ struct HomePicker: View {
     @Query private var accessories: [Accessory]
     @State private var selected = Set<UUID>()
     @State private var search = ""
+    @State private var confirmingRefresh = false
     @State private var failed = false
 
     private var visible: [HomeDevice] {
@@ -106,6 +107,11 @@ struct HomePicker: View {
                 }
             }
             .task { library.start() }
+            .confirmationDialog("Bağlı kayıtlar güncellensin mi?", isPresented: $confirmingRefresh, titleVisibility: .visible) {
+                Button("Apple Ev’den güncelle") { refreshLinks() }
+            } message: {
+                Text("Listede görünen bağlı cihazların adı, evi, odası ve mevcut ürün bilgileri Apple Ev’den yeniden alınır. Özel adlar değişebilir. Kodlar, fotoğraflar ve notlar korunur.")
+            }
             .alert("Aksesuarlar kaydedilemedi", isPresented: $failed) { Button("Tamam") {} }
         }
     }
@@ -118,6 +124,9 @@ struct HomePicker: View {
                      : "Seçtiğin cihazın bilgileri boş alanlara eklenir. Apple Ev’de hiçbir şey değişmez.")
                     .font(.footnote).foregroundStyle(.secondary)
                 if onPick == nil {
+                    if visible.contains(where: { linked($0.id) }) {
+                        Button("Bağlı kayıtları güncelle", systemImage: "arrow.triangle.2.circlepath") { confirmingRefresh = true }
+                    }
                     Button("Görünenleri seç") {
                         selected.formUnion(visible.filter { !linked($0.id) }.map(\.id))
                     }
@@ -155,6 +164,23 @@ struct HomePicker: View {
                 } else if current == item.id { Image(systemName: "link") }
             }
         }.buttonStyle(.plain).disabled(linked(item.id))
+    }
+
+    private func refreshLinks() {
+        for device in visible {
+            guard let item = accessories.first(where: { $0.homeAccessoryID == device.id }) else { continue }
+            var draft = AccessoryDraft(accessory: item)
+            draft.link(device, refresh: true)
+            item.name = draft.name
+            item.homeName = draft.homeName
+            item.room = draft.room
+            item.firmware = draft.firmware
+            item.model = draft.model
+            item.manufacturer = draft.manufacturer
+            item.updatedAt = Date()
+        }
+        do { try context.save(); dismiss() }
+        catch { context.rollback(); failed = true }
     }
 
     private func add() {

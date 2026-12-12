@@ -156,7 +156,7 @@ struct AccessoryFormView: View {
         }
         .sheet(isPresented: $pickingHome) {
             HomePicker(current: draft.homeAccessoryID) { device in
-                draft.link(device, refresh: draft.homeAccessoryID == device.id)
+                draft.link(device)
             }
         }
         .sheet(isPresented: $scanning) {

@@ -50,7 +50,6 @@ struct PrivacyShield: UIViewRepresentable {
         private var shield: UIWindow?
         private var locked = false
         private var phase = ScenePhase.inactive
-        private var enabled = false
         private var initialized = false
         private var generation = 0
         private var interactive = false
@@ -61,12 +60,13 @@ struct PrivacyShield: UIViewRepresentable {
         }
 
         func update(_ phase: ScenePhase, _ enabled: Bool) {
+            let enteredBackground = self.phase != .background && phase == .background
             self.phase = phase
-            self.enabled = enabled
             if !enabled { locked = false }
-            if !initialized || phase == .background {
+            if !initialized || enteredBackground {
                 locked = enabled
                 generation += 1
+                removeShield()
             }
             initialized = true
             render()
@@ -82,7 +82,8 @@ struct PrivacyShield: UIViewRepresentable {
         private func render() {
             guard let scene = window?.windowScene else { return }
             guard locked || phase != .active else { removeShield(); return }
-            if shield != nil && interactive == locked && phase != .background { return }
+            if shield != nil && interactive == locked { return }
+            removeShield()
             let cover = UIWindow(windowScene: scene)
             cover.windowLevel = .alert + 1
             let token = generation

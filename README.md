@@ -35,7 +35,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 
 ## Yedekleme (ücretsiz)
 
-Uygulamada **Ayarlar → Yedeği dışa aktar** deyin. Açılan Dosyalar penceresinden:
+Uygulamada **Ayarlar → Parolalı yedek oluştur** seçeneğini kullanın. En az 10 karakterlik parolayı güvenli bir yere kaydedin. Parolayı uygulama saklamaz ve sıfırlayamaz. Açılan Dosyalar penceresinden:
 
 - **iCloud Drive** → otomatik olarak Apple hesabınıza yüklenir.
 - **Google Drive** → iPhone'da Google Drive uygulaması yüklüyse Dosyalar'da konum olarak görünür (Dosyalar > ••• > Düzenle ile etkinleştirin).
@@ -78,6 +78,19 @@ Proje Xcode 16'nın klasör senkronizasyonunu kullanır; `HomePass/` klasörüne
 
 Matter QR kodlarındaki ve 21 haneli geçerli manuel kodlardaki VID/PID çifti, [CSA Distributed Compliance Ledger](https://on.dcl.csa-iot.org/) kayıtlarının uygulamaya dahil edilen kopyasında aranır. Tarama sırasında bir sunucuya veri gönderilmez. Üretici için vendorName, ürün adı için productName, model için varsa partNumber kullanılır. Ürün adını ve diğer alanları kaydetmeden önce düzeltebilirsiniz. Önceki kayıtlar için düzenleme ekranındaki katalog satırına dokunarak boş alanları tamamlayabilirsiniz.
 
-HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Seri numarası yalnızca bunu ayrıca içeren desteklenen Matter QR kodlarından alınır. Fotoğraf ekleri ve kodlar dışa aktarılan JSON içinde şifrelenmez.
+HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Seri numarası yalnızca bunu ayrıca içeren desteklenen Matter QR kodlarından alınır. Şifresiz JSON aktarımında fotoğraflar ve kodlar açık olarak saklanır. Parolalı yedek önerilir.
 
 Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` çalıştırın. macOS üzerinde `bash Scripts/check-products.sh` ile örnek taramaları ve eski yedeklerin uyumluluğunu doğrulayın.
+
+## Apple Ev ile kullanım
+
+- **+ → Apple Ev’den aktar** ile izin verin. Birden fazla ev ve odada arama yapabilirsiniz. Seçilen cihazlar HomePass’e eklenir. Uygulama Apple Ev’e yazmaz. Ev erişimi yalnızca bu özelliği açtığınızda istenir.
+- Mevcut bir kayıtta **Düzenle → Apple Ev ile eşleştir** seçeneği boş bilgileri tamamlar. Apple Ev, eşleştirme kodlarını veya seri numaralarını sağlamaz. **Kodu eksik** filtresinden etiket ekleyin veya **+ → Kod tara** ile cihazı seçin.
+- **Bağlı kayıtları güncelle** arama sonucunda görünen bağlı cihazların ad ve oda bilgilerini onayınızla yeniler. Kendi verdiğiniz isimler değişebilir. Kodlar ve notlar korunur. Apple Ev’den silinen cihazların HomePass kayıtları kalır.
+- Cihazda çalıştırmak için Apple Developer hesabındaki ilgili uygulama kimliğinde HomeKit yeteneği ve uygun profil gerekir. Manuel TestFlight iş akışı gerektiğinde yalnızca bu kimlikte HomeKit yeteneğini etkinleştirip yeni profil ister. API yetkisi yetersizse hesap yöneticisi bu yeteneği etkinleştirmelidir. İmzalanan sürümü dahili gruba eklemeden önce Apple’ın şifreleme sorularını kullanılan sürüme göre değerlendirin.
+
+## Gizlilik ve kurtarma
+
+Uygulama kilidi isteğe bağlıdır. Cihaz parolası veya biyometriyle açılır. Uygulama değiştirici önizlemesi gizlenir. Pano içeriği yereldir ve bir dakika sonra sona erer. Uygulama kilidi yerel veritabanını bağımsız bir parola ile şifrelemez.
+
+Parolalı JSON yedekleri sürüm 1 biçiminde, rastgele 16 bayt tuz, PBKDF2-HMAC-SHA256 (600.000 tur) ve AES-256-GCM kullanır. Yedekler ev adlarını, bağlantı kimliklerini, fotoğrafları ve kodları içerir. Eski düz JSON yedekleri okunabilir. Yeni yedekler için güncel uygulamayı kullanın.

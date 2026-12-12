@@ -29,6 +29,7 @@ security find-identity -v -p codesigning "$keychain" | grep -q "$fingerprint"
 security cms -D -i "$work/app.mobileprovision" > "$work/profile.plist"
 uuid=$(plutil -extract UUID raw "$work/profile.plist")
 test "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$work/profile.plist")" = "$TEAM.com.mylifer.homekitpass"
+test "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.homekit' "$work/profile.plist")" = "true"
 profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$profiles"
 cp "$work/app.mobileprovision" "$profiles/$uuid.mobileprovision"

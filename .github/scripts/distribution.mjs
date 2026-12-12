@@ -39,7 +39,7 @@ const match = certs.find(({ attributes }) => {
 if (!match) throw new Error('No active Apple Distribution certificate matches the signing key');
 writeFileSync(output + '/distribution.cer', Buffer.from(match.attributes.certificateContent, 'base64'));
 
-const name = 'HomeKitPass App Store ' + match.id;
+const name = 'HomeKitPass HomeKit ' + match.id;
 const profiles = await apple('profiles?filter[name]=' + encodeURIComponent(name));
 let profile = profiles.find(p => p.attributes.name === name &&
   p.attributes.profileType === 'IOS_APP_STORE' && p.attributes.profileState === 'ACTIVE');
@@ -47,6 +47,14 @@ if (!profile) {
   const ids = await apple('bundleIds?filter[identifier]=' + bundle);
   const id = ids.find(item => item.attributes.identifier === bundle);
   if (!id) throw new Error('Bundle ID missing');
+  const capabilities = await apple('bundleIds/' + id.id + '/bundleIdCapabilities');
+  if (!capabilities.some(c => c.attributes.capabilityType === 'HOMEKIT')) {
+    await apple('bundleIdCapabilities', {
+      type: 'bundleIdCapabilities',
+      attributes: { capabilityType: 'HOMEKIT' },
+      relationships: { bundleId: { data: { type: 'bundleIds', id: id.id } } }
+    });
+  }
   profile = await apple('profiles', {
     type: 'profiles', attributes: { name, profileType: 'IOS_APP_STORE' },
     relationships: {
