@@ -23,6 +23,27 @@ final class Accessory {
     var homeAccessoryID: UUID?
     var homeName: String?
     var firmware: String?
+    var archivedAt: Date?
+    var lifeStage: String?
+    var moveStage: String?
+    var network: String?
+    var bridge: String?
+    var macAddress: String?
+    var ipAddress: String?
+    var storeName: String?
+    var purchaseDate: Date?
+    var price: Decimal?
+    var currency: String?
+    var warrantyEnd: Date?
+    var maintenanceDate: Date?
+    var manualURL: String?
+    var serviceLog: String?
+    @Attribute(.externalStorage) var devicePhoto: Data?
+    @Attribute(.externalStorage) var receipt: Data?
+    var batteryDate: Date?
+    var batteryLevel: Int?
+    var online: Bool?
+    var checkedAt: Date?
     var serialNumber: String?
     @Attribute(.externalStorage) var attachment: Data?
     var room: String = ""

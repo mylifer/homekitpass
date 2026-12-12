@@ -3,9 +3,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    var embedded = false
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Accessory.name) private var accessories: [Accessory]
+    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var accessories: [Accessory]
 
     @State private var exportDocument: BackupDocument?
     @State private var showExporter = false
@@ -33,6 +34,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 LockSetting()
+                InventorySettings(items: accessories)
                 Section {
                     if Persistence.isCloudSyncEnabled {
                         let signedIn = FileManager.default.ubiquityIdentityToken != nil
@@ -67,7 +69,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Yedekleme")
                 } footer: {
-                    Text("Parolalı yedek kodları ve fotoğrafları birlikte korur. Parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
+                    Text("Parolalı yedek aktif kayıtları, kodları ve fotoğrafları birlikte korur. Son silinenler yedeğe dahil edilmez. Parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
                 }
 
                 Section("Hakkında") {
@@ -110,7 +112,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Bitti") { dismiss() }.disabled(busy)
+                    if !embedded { Button("Bitti") { dismiss() }.disabled(busy) }
                 }
             }
             .fileExporter(

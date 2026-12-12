@@ -7,7 +7,7 @@ struct HomePassApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AccessoryListView()
+            VaultTabs()
                 .background(PrivacyShield())
         }
         .modelContainer(container)

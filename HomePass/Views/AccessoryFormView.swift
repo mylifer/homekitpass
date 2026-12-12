@@ -5,7 +5,7 @@ import SwiftUI
 struct AccessoryFormView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query private var allAccessories: [Accessory]
+    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }) private var allAccessories: [Accessory]
 
     @State private var draft: AccessoryDraft
     @State private var photo: PhotosPickerItem?
@@ -19,7 +19,9 @@ struct AccessoryFormView: View {
     @State private var duplicateWarning: String?
     private let editing: Accessory?
 
-    init(draft: AccessoryDraft, editing: Accessory?) {
+    private let onSave: (() -> Void)?
+    init(draft: AccessoryDraft, editing: Accessory?, onSave: (() -> Void)? = nil) {
+        self.onSave = onSave
         _draft = State(initialValue: draft)
         self.editing = editing
     }
@@ -312,6 +314,7 @@ struct AccessoryFormView: View {
         }
         do {
             try modelContext.save()
+            onSave?()
             dismiss()
         } catch {
             modelContext.rollback()

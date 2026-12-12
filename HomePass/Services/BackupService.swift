@@ -24,6 +24,27 @@ struct BackupFile: Codable {
         var homeAccessoryID: UUID?
         var homeName: String?
         var firmware: String?
+        var archivedAt: Date?
+        var lifeStage: String?
+        var moveStage: String?
+        var network: String?
+        var bridge: String?
+        var macAddress: String?
+        var ipAddress: String?
+        var storeName: String?
+        var purchaseDate: Date?
+        var price: Decimal?
+        var currency: String?
+        var warrantyEnd: Date?
+        var maintenanceDate: Date?
+        var manualURL: String?
+        var serviceLog: String?
+        var devicePhoto: Data?
+        var receipt: Data?
+        var batteryDate: Date?
+        var batteryLevel: Int?
+        var online: Bool?
+        var checkedAt: Date?
         var serialNumber: String?
         var attachment: Data?
         var room: String
@@ -62,7 +83,29 @@ enum BackupService {
                     ecosystem: a.ecosystemRaw, category: a.categoryRaw,
                     productName: a.productName, manufacturer: a.manufacturer, model: a.model,
                     homeAccessoryID: a.homeAccessoryID,
-                    homeName: a.homeName, firmware: a.firmware, serialNumber: a.serialNumber, attachment: a.attachment, room: a.room,
+                    homeName: a.homeName, firmware: a.firmware,
+                    archivedAt: a.archivedAt,
+                    lifeStage: a.lifeStage,
+                    moveStage: a.moveStage,
+                    network: a.network,
+                    bridge: a.bridge,
+                    macAddress: a.macAddress,
+                    ipAddress: a.ipAddress,
+                    storeName: a.storeName,
+                    purchaseDate: a.purchaseDate,
+                    price: a.price,
+                    currency: a.currency,
+                    warrantyEnd: a.warrantyEnd,
+                    maintenanceDate: a.maintenanceDate,
+                    manualURL: a.manualURL,
+                    serviceLog: a.serviceLog,
+                    devicePhoto: a.devicePhoto,
+                    receipt: a.receipt,
+                    batteryDate: a.batteryDate,
+                    batteryLevel: a.batteryLevel,
+                    online: a.online,
+                    checkedAt: a.checkedAt,
+                    serialNumber: a.serialNumber, attachment: a.attachment, room: a.room,
                     notes: a.notes, isFavorite: a.isFavorite,
                     createdAt: a.createdAt, updatedAt: a.updatedAt
                 )
@@ -116,6 +159,27 @@ enum BackupService {
         accessory.productName = record.productName
         accessory.manufacturer = record.manufacturer
         accessory.model = record.model
+        accessory.archivedAt = record.archivedAt
+        accessory.lifeStage = record.lifeStage
+        accessory.moveStage = record.moveStage
+        accessory.network = record.network
+        accessory.bridge = record.bridge
+        accessory.macAddress = record.macAddress
+        accessory.ipAddress = record.ipAddress
+        accessory.storeName = record.storeName
+        accessory.purchaseDate = record.purchaseDate
+        accessory.price = record.price
+        accessory.currency = record.currency
+        accessory.warrantyEnd = record.warrantyEnd
+        accessory.maintenanceDate = record.maintenanceDate
+        accessory.manualURL = record.manualURL
+        accessory.serviceLog = record.serviceLog
+        accessory.devicePhoto = record.devicePhoto
+        accessory.receipt = record.receipt
+        accessory.batteryDate = record.batteryDate
+        accessory.batteryLevel = record.batteryLevel
+        accessory.online = record.online
+        accessory.checkedAt = record.checkedAt
         accessory.serialNumber = record.serialNumber
         accessory.homeAccessoryID = record.homeAccessoryID
         accessory.homeName = record.homeName

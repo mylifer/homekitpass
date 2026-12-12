@@ -1,3 +1,4 @@
+import SwiftData
 import Foundation
 let catalog = MatterCatalog.shared!
 let qr = "MT:YZ7A0EDB00KA0648G00"
@@ -121,3 +122,27 @@ precondition(SerialReader.candidates(lines: [], barcodes: [samples[0].0, samples
 archived.serialNumber = nil
 archived.setupCode = ""
 precondition(archived.effectiveSerial.isEmpty)
+
+let invoice = Inventory.receipt(["Tarih 21/12/2025", "TOPLAM KDV 44,80", "GENEL TOPLAM 1.234,56 TL"])
+precondition(invoice.price == Decimal(string: "1234.56") && invoice.date != nil)
+precondition(Inventory.amount("12.34ab") == nil && Inventory.amount("-15") == nil)
+precondition(Inventory.link("javascript:test") == nil)
+let box = try ModelContainer(for: Accessory.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+let destination = ModelContext(box)
+let lamp = Accessory(name: "Test", setupCode: "32549945")
+lamp.price = invoice.price
+lamp.receipt = Data([1,2,3])
+lamp.warrantyEnd = Calendar.current.date(byAdding: .day, value: 30, to: Date())
+lamp.currency = "TRY"
+let second = Accessory(name: "İkinci", setupCode: "325-49-945")
+second.price = 1
+second.currency = "EUR"
+precondition(Inventory.duplicates([lamp,second]).count == 2 && lamp.warrantySoon)
+precondition(Inventory.totals([lamp,second]) == ["TRY": invoice.price!, "EUR": 1])
+second.archive()
+precondition(second.deletionDate != nil && Inventory.duplicates([lamp,second]).isEmpty)
+let inventoryData = try BackupService.exportData([lamp])
+let summary = try BackupService.importData(inventoryData, into: destination)
+let restored = try destination.fetch(FetchDescriptor<Accessory>())
+precondition(summary.inserted == 1 && restored.first?.receipt == lamp.receipt && restored.first?.price == lamp.price)
+print("Inventory and receipt backup OK")

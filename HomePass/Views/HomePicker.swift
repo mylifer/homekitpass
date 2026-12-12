@@ -60,7 +60,7 @@ struct HomePicker: View {
     @StateObject private var library = HomeLibrary()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @Query private var accessories: [Accessory]
+    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }) private var accessories: [Accessory]
     @State private var selected = Set<UUID>()
     @State private var search = ""
     @State private var confirmingRefresh = false

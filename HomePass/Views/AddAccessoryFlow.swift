@@ -9,8 +9,15 @@ struct AddAccessoryFlow: View {
     }
 
     let mode: Mode
+    var onSave: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    init(mode: Mode, initial: LabelScan? = nil, onSave: (() -> Void)? = nil) {
+        self.mode = mode
+        self.onSave = onSave
+        _scan = State(initialValue: initial)
+    }
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Accessory.name) private var accessories: [Accessory]
+    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var accessories: [Accessory]
     @State private var scan: LabelScan?
     @State private var draft: AccessoryDraft?
     @State private var editing: Accessory?
@@ -19,7 +26,8 @@ struct AddAccessoryFlow: View {
     var body: some View {
         NavigationStack {
             if let draft {
-                AccessoryFormView(draft: draft, editing: editing)
+                AccessoryFormView(draft: draft, editing: editing, onSave: onSave)
+                    .transition(reduce ? .identity : .move(edge: .trailing).combined(with: .opacity))
             } else if let scan {
                 destination(for: scan)
             } else if mode == .scan {
@@ -38,7 +46,7 @@ struct AddAccessoryFlow: View {
             } else {
                 AccessoryFormView(draft: AccessoryDraft(), editing: nil)
             }
-        }
+        }.animation(reduce ? nil : .snappy, value: draft != nil)
     }
 
     private var cancel: some ToolbarContent {
@@ -71,7 +79,7 @@ struct AddAccessoryFlow: View {
             }
             Section {
                 Button("Yeni aksesuar oluştur", systemImage: "plus") { draft = incoming }
-                Button("Tekrar tara", systemImage: "qrcode.viewfinder") { self.scan = nil; search = "" }
+                if onSave == nil { Button("Tekrar tara", systemImage: "qrcode.viewfinder") { self.scan = nil; search = "" } }
             }
             if !missing.isEmpty {
                 Section("Kodu bir cihaza ekle") {

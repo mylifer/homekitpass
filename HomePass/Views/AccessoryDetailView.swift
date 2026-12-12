@@ -7,6 +7,8 @@ struct AccessoryDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @AppStorage("maskPIN") private var mask = false
     @State private var isEditing = false
     @State private var confirmDelete = false
     @State private var copied = false
@@ -26,12 +28,15 @@ struct AccessoryDetailView: View {
         ScrollView {
             VStack(spacing: 30) {
                 VStack(spacing: 8) {
+                    if accessory.devicePhoto != nil { ProductImage(item: accessory, size: 108) }
                     if accessory.setupCode.isEmpty {
                         Button("Kod ekle", systemImage: "qrcode.viewfinder") { isEditing = true }
                             .buttonStyle(.borderedProminent)
                     } else {
                         Button { showCode = true } label: {
-                            PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
+                            if mask {
+                                Label("Kodu göster", systemImage: "eye").padding(12).vaultGlass()
+                            } else { PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode) }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(accessory.ecosystem.displayName) kurulum kodunu göster")
@@ -95,6 +100,8 @@ struct AccessoryDetailView: View {
                     }
                 }
 
+                card { InventoryPanel(item: accessory) }
+
                 card {
                     field("Notlar", accessory.notes, empty: "Not yok")
                     Divider()
@@ -144,9 +151,11 @@ struct AccessoryDetailView: View {
         }
         .overlay(alignment: .bottom) {
             if copied && !showCode {
-                Text("Kod kopyalandı").padding().background(.regularMaterial, in: Capsule())
+                Text("Kod kopyalandı").transition(reduce ? .identity : .move(edge: .bottom).combined(with: .opacity)).padding().background(.regularMaterial, in: Capsule())
             }
         }
+        .sensoryFeedback(.selection, trigger: accessory.isFavorite)
+        .animation(reduce ? nil : .snappy, value: copied)
         .sheet(isPresented: $showPhoto) {
             NavigationStack {
                 if let data = accessory.attachment, let photo = UIImage(data: data) {
@@ -186,17 +195,11 @@ struct AccessoryDetailView: View {
         }
         .confirmationDialog("\(accessory.displayName) silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Sil", role: .destructive) {
-                // Önce ekrandan çık; silinmiş bir modeli göstermeye çalışmasın.
-                let accessory = accessory
-                let context = modelContext
+                accessory.archive()
                 dismiss()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(400))
-                    context.delete(accessory)
-                }
             }
         } message: {
-            Text("Bu işlem geri alınamaz. Kodu kaybetmemek için önce yedek almanız önerilir.")
+            Text("Ayarlar → Son Silinenler bölümünden 30 gün içinde geri yükleyebilirsin.")
         }
     }
 

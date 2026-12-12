@@ -3,7 +3,7 @@ import SwiftUI
 
 struct AccessoryListView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \Accessory.name) private var accessories: [Accessory]
+    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var accessories: [Accessory]
 
     @State private var searchText = ""
     @State private var addMode: AddAccessoryFlow.Mode?
@@ -80,9 +80,9 @@ struct AccessoryListView: View {
             .confirmationDialog("Bu kayıt silinsin mi?", isPresented: Binding(
                 get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
             ), titleVisibility: .visible, presenting: pendingDelete) { item in
-                Button("Sil", role: .destructive) { modelContext.delete(item) }
+                Button("Sil", role: .destructive) { item.archive() }
             } message: { item in
-                Text("\(item.displayName) ve kurulum bilgileri HomePass’ten silinir. Apple Ev etkilenmez.")
+                Text("\(item.displayName) Son Silinenler’e taşınır. 30 gün içinde geri yükleyebilirsin. Apple Ev etkilenmez.")
             }
             .sheet(item: $addMode) { mode in
                 AddAccessoryFlow(mode: mode)
