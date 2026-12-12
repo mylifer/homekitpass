@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 40
     environment: testflight
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Xcode ve iOS SDK sürümlerini doğrula
@@ -36,6 +36,7 @@ jobs:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          DISTRIBUTION_KEY_BASE64: ${{ secrets.DISTRIBUTION_KEY_BASE64 }}
           PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -43,23 +44,22 @@ jobs:
           : "${TEAM:?APPLE_TEAM_ID eksik}" "${KEY_ID:?APP_STORE_CONNECT_KEY_ID eksik}"
           : "${ISSUER:?APP_STORE_CONNECT_ISSUER_ID eksik}" "${PRIVATE_KEY:?APP_STORE_CONNECT_PRIVATE_KEY eksik}"
           umask 077
-          key=$(mktemp "$RUNNER_TEMP/key.XXXXXX")
-          trap 'rm -f "$key"' EXIT
-          printf '%s\n' "$PRIVATE_KEY" > "$key"
-          unset PRIVATE_KEY
-          openssl pkey -in "$key" -noout
-          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key"
+          source .github/scripts/signing.sh
+          auth=( -authenticationKeyPath "$key"
                 -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$RUNNER_TEMP/HomePass.xcarchive"
           xcodebuild archive -project HomePass.xcodeproj -scheme HomePass \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$archive" DEVELOPMENT_TEAM="$TEAM" \
-            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${auth[@]}"
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$uuid"
           options="$RUNNER_TEMP/ExportOptions.plist"
           plutil -create xml1 "$options"
           plutil -insert method -string app-store-connect "$options"
           plutil -insert destination -string upload "$options"
-          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert signingStyle -string manual "$options"
+          plutil -insert signingCertificate -string "$fingerprint" "$options"
+          plutil -insert provisioningProfiles -json "{\"com.mylifer.homekitpass\":\"$uuid\"}" "$options"
           plutil -insert teamID -string "$TEAM" "$options"
           plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
           xcodebuild -exportArchive -archivePath "$archive" \
