@@ -9,17 +9,40 @@ struct AccessoryListView: View {
     @State private var addMode: AddAccessoryFlow.Mode?
     @State private var showSettings = false
 
+    @State private var showHome = false
+    @State private var filter = LibraryFilter.all
+    @State private var pendingDelete: Accessory?
+
+    private enum LibraryFilter: String, CaseIterable {
+        case all = "Tümü", missing = "Kodu eksik", favorites = "Favoriler", linked = "Apple Ev", homeKit = "HomeKit", matter = "Matter", photos = "Fotoğraflı"
+        func includes(_ a: Accessory) -> Bool {
+            switch self {
+            case .all: true
+            case .missing: a.setupCode.isEmpty
+            case .favorites: a.isFavorite
+            case .linked: a.homeAccessoryID != nil
+            case .homeKit: a.ecosystem == .homeKit && !a.setupCode.isEmpty
+            case .matter: a.ecosystem == .matter && !a.setupCode.isEmpty
+            case .photos: a.attachment != nil
+            }
+        }
+    }
+
     private var filtered: [Accessory] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return accessories }
-        return accessories.filter { a in
-            [a.name, a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
+        let matching = accessories.filter(filter.includes)
+        guard !query.isEmpty else { return matching }
+        let digits = SetupCodeFormatter.digits(query)
+        return matching.filter { a in
+            (!digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits)) ||
+
+            [a.homeName ?? "", a.name, a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
                 .contains { $0.localizedStandardContains(query) }
         }
     }
 
     private var sections: [(room: String, items: [Accessory])] {
-        Dictionary(grouping: filtered) { $0.room }
+        Dictionary(grouping: filtered) { [$0.homeName ?? "", $0.room].filter { !$0.isEmpty }.joined(separator: " · ") }
             .map { (room: $0.key, items: $0.value) }
             .sorted { lhs, rhs in
                 // Odası olmayanlar en sona.
@@ -53,6 +76,14 @@ struct AccessoryListView: View {
                     addMenu
                 }
             }
+            .sheet(isPresented: $showHome) { HomePicker() }
+            .confirmationDialog("Bu kayıt silinsin mi?", isPresented: Binding(
+                get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+            ), titleVisibility: .visible, presenting: pendingDelete) { item in
+                Button("Sil", role: .destructive) { modelContext.delete(item) }
+            } message: { item in
+                Text("\(item.displayName) ve kurulum bilgileri HomePass’ten silinir. Apple Ev etkilenmez.")
+            }
             .sheet(item: $addMode) { mode in
                 AddAccessoryFlow(mode: mode)
             }
@@ -64,17 +95,44 @@ struct AccessoryListView: View {
 
     private var list: some View {
         List {
-            let favorites = filtered.filter(\.isFavorite)
-            if !favorites.isEmpty && searchText.isEmpty {
-                Section("Favoriler") {
-                    ForEach(favorites) { row(for: $0) }
+            Section {
+                HStack(spacing: 14) {
+                    let count = accessories.filter { !$0.setupCode.isEmpty }.count
+                    ZStack {
+                        Circle().stroke(Color.secondary.opacity(0.15), lineWidth: 5)
+                        Circle().trim(from: 0, to: CGFloat(count) / CGFloat(max(accessories.count, 1)))
+                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Image(systemName: "key.fill").foregroundStyle(Color.accentColor)
+                    }.frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(count) / \(accessories.count) kod kayıtlı").font(.headline)
+                        if count < accessories.count {
+                            Button("Eksik kodları göster") { filter = .missing; searchText = "" }.font(.subheadline)
+                        } else { Text("Tüm cihazların kodu var").font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                }.padding(.vertical, 6)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(LibraryFilter.allCases, id: \.self) { choice in
+                            Button(choice.rawValue) { filter = choice }
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 13).padding(.vertical, 8)
+                                .foregroundStyle(filter == choice ? Color.white : Color.primary)
+                                .background(filter == choice ? Color.accentColor : Color.secondary.opacity(0.12), in: Capsule())
+                        }
+                    }.buttonStyle(.plain)
                 }
+            }.listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+            if filtered.isEmpty {
+                ContentUnavailableView("Eşleşen kayıt yok", systemImage: "magnifyingglass")
+                Button("Filtreleri temizle") { filter = .all; searchText = "" }
             }
             ForEach(sections, id: \.room) { section in
                 Section(section.room.isEmpty ? "Oda atanmamış" : section.room) {
                     ForEach(section.items) { row(for: $0) }
                         .onDelete { offsets in
-                            delete(offsets.map { section.items[$0] })
+                            if let index = offsets.first { pendingDelete = section.items[index] }
                         }
                 }
             }
@@ -82,11 +140,7 @@ struct AccessoryListView: View {
         .listSectionSpacing(18)
         .textCase(nil)
         .searchable(text: $searchText, prompt: "Ad, oda, kod…")
-        .overlay {
-            if filtered.isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            }
-        }
+
     }
 
     private func row(for accessory: Accessory) -> some View {
@@ -105,15 +159,16 @@ struct AccessoryListView: View {
         }
         .contextMenu {
             Button {
-                UIPasteboard.general.string = accessory.setupCode
+                CodeClipboard.copy(accessory.setupCode)
             } label: {
                 Label("Kodu kopyala", systemImage: "doc.on.doc")
-            }
+            }.disabled(accessory.setupCode.isEmpty)
         }
     }
 
     private var addMenu: some View {
         Menu {
+            Button("Apple Ev’den aktar", systemImage: "house") { showHome = true }
             Button {
                 addMode = .scan
             } label: {
@@ -126,8 +181,7 @@ struct AccessoryListView: View {
             }
         } label: {
             Label("Ekle", systemImage: "plus")
-        } primaryAction: {
-            addMode = .scan
+
         }
     }
 
@@ -143,17 +197,14 @@ struct AccessoryListView: View {
                 Label("Kod tara", systemImage: "qrcode.viewfinder")
             }
             .buttonStyle(.borderedProminent)
+            Button("Apple Ev’den aktar") { showHome = true }
             Button("Elle ekle") {
                 addMode = .manual
             }
         }
     }
 
-    private func delete(_ items: [Accessory]) {
-        for item in items {
-            modelContext.delete(item)
-        }
-    }
+
 }
 
 struct AccessoryRow: View {
@@ -172,14 +223,16 @@ struct AccessoryRow: View {
                             .foregroundStyle(.yellow)
                     }
                 }
-                Text([accessory.ecosystem.displayName, accessory.manufacturer, accessory.model]
+                Text([accessory.setupCode.isEmpty ? "Kod eksik" : accessory.ecosystem.displayName, accessory.manufacturer, accessory.model]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .lineLimit(2)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if accessory.setupPayload != nil {
+            if accessory.setupCode.isEmpty {
+                Image(systemName: "key.slash").foregroundStyle(.orange)
+            } else if accessory.setupPayload != nil {
                 Image(systemName: "qrcode")
                     .foregroundStyle(.tertiary)
             }

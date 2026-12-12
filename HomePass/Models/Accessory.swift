@@ -19,6 +19,9 @@ final class Accessory {
     var categoryRaw: Int = AccessoryCategory.unknown.rawValue
     var manufacturer: String = ""
     var model: String = ""
+    var homeAccessoryID: UUID?
+    var homeName: String?
+    var firmware: String?
     var serialNumber: String?
     @Attribute(.externalStorage) var attachment: Data?
     var room: String = ""

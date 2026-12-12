@@ -1,0 +1,173 @@
+import HomeKit
+import SwiftData
+import SwiftUI
+
+@MainActor
+final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
+    @Published var devices: [HomeDevice] = []
+    @Published var loaded = false
+    @Published var denied = false
+    private var manager: HMHomeManager?
+
+    func start() {
+        guard manager == nil else { return }
+        let manager = HMHomeManager()
+        self.manager = manager
+        manager.delegate = self
+    }
+
+    func homeManager(_ manager: HMHomeManager, didUpdate status: HMHomeManagerAuthorizationStatus) {
+        denied = status.contains(.restricted) || (status.contains(.determined) && !status.contains(.authorized))
+    }
+
+    func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
+        denied = manager.authorizationStatus.contains(.restricted) || (manager.authorizationStatus.contains(.determined) && !manager.authorizationStatus.contains(.authorized))
+        devices = manager.homes.flatMap { home in
+            home.accessories.map { device in
+                let serial = device.services.flatMap(\.characteristics)
+                    .first { $0.characteristicType == HMCharacteristicTypeSerialNumber }?.value as? String
+                return HomeDevice(id: device.uniqueIdentifier, home: home.name, name: device.name,
+                                  room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
+                                  model: device.model ?? "", serial: serial ?? "", firmware: device.firmwareVersion ?? "",
+                                  category: Self.category(device.category.categoryType), reachable: device.isReachable)
+            }
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        loaded = true
+    }
+
+    private static func category(_ type: String) -> AccessoryCategory {
+        switch type {
+        case HMAccessoryCategoryTypeLightbulb: .lightbulb
+        case HMAccessoryCategoryTypeOutlet: .outlet
+        case HMAccessoryCategoryTypeSwitch: .switch
+        case HMAccessoryCategoryTypeSensor: .sensor
+        case HMAccessoryCategoryTypeDoorLock: .doorLock
+        case HMAccessoryCategoryTypeThermostat: .thermostat
+        case HMAccessoryCategoryTypeFan: .fan
+        case HMAccessoryCategoryTypeBridge: .bridge
+        case HMAccessoryCategoryTypeWindowCovering: .windowCovering
+        case HMAccessoryCategoryTypeIPCamera: .ipCamera
+        case HMAccessoryCategoryTypeVideoDoorbell: .videoDoorbell
+        case HMAccessoryCategoryTypeAirPurifier: .airPurifier
+        case HMAccessoryCategoryTypeAirConditioner: .airConditioner
+        case HMAccessoryCategoryTypeGarageDoorOpener: .garageDoorOpener
+        default: .unknown
+        }
+    }
+}
+
+struct HomePicker: View {
+    var current: UUID?
+    var onPick: ((HomeDevice) -> Void)?
+    @StateObject private var library = HomeLibrary()
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query private var accessories: [Accessory]
+    @State private var selected = Set<UUID>()
+    @State private var search = ""
+    @State private var failed = false
+
+    private var visible: [HomeDevice] {
+        library.devices.filter { device in
+            search.isEmpty || [device.home, device.room, device.name, device.model, device.manufacturer]
+                .contains { $0.localizedStandardContains(search) }
+        }
+    }
+
+    private func linked(_ id: UUID) -> Bool {
+        id != current && accessories.contains { $0.homeAccessoryID == id }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if library.denied {
+                    ContentUnavailableView {
+                        Label("Ev erişimi kapalı", systemImage: "house")
+                    } description: {
+                        Text("Ayarlar → Gizlilik ve Güvenlik → HomeKit bölümünden HomePass’e izin verin.")
+                    } actions: {
+                        Button("Ayarları aç") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+                    }
+                } else if !library.loaded {
+                    ProgressView("Evler okunuyor…")
+                } else if library.devices.isEmpty {
+                    ContentUnavailableView("Aksesuar bulunamadı", systemImage: "house", description: Text("Önce Apple Ev’e bir cihaz ekleyin."))
+                } else {
+                    deviceList
+                }
+            }
+            .navigationTitle("Apple Ev")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
+                if onPick == nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Ekle (\(selected.count))", action: add).disabled(selected.isEmpty || library.denied)
+                    }
+                }
+            }
+            .task { library.start() }
+            .alert("Aksesuarlar kaydedilemedi", isPresented: $failed) { Button("Tamam") {} }
+        }
+    }
+
+    private var deviceList: some View {
+        List {
+            Section {
+                Text(onPick == nil
+                     ? "Apple Ev kurulum kodlarını paylaşmaz. Cihazları ekleyip etiketlerini daha sonra tarayabilirsin. Mevcut bir kayıt için Düzenle’yi kullan."
+                     : "Seçtiğin cihazın bilgileri boş alanlara eklenir. Apple Ev’de hiçbir şey değişmez.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if onPick == nil {
+                    Button("Görünenleri seç") {
+                        selected.formUnion(visible.filter { !linked($0.id) }.map(\.id))
+                    }
+                    if !selected.isEmpty { Button("Seçimi temizle") { selected.removeAll() } }
+                }
+            }
+            ForEach(Set(visible.map(\.home)).sorted(), id: \.self) { home in
+                Section(home) {
+                    ForEach(visible.filter { $0.home == home }) { item in
+                        row(item)
+                    }
+                }
+            }
+        }.searchable(text: $search, prompt: "Ev, oda, cihaz veya model")
+    }
+
+    private func row(_ item: HomeDevice) -> some View {
+        Button {
+            if let onPick { onPick(item); dismiss() }
+            else if !selected.insert(item.id).inserted { selected.remove(item.id) }
+        } label: {
+            HStack(spacing: 12) {
+                CategoryIcon(category: item.category)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.name).font(.headline)
+                    Text([item.room, item.manufacturer, item.model].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if !item.reachable { Text("Çevrimdışı").font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if linked(item.id) { Text("Kayıtlı").font(.caption) }
+                else if onPick == nil {
+                    Image(systemName: selected.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(Color.accentColor)
+                } else if current == item.id { Image(systemName: "link") }
+            }
+        }.buttonStyle(.plain).disabled(linked(item.id))
+    }
+
+    private func add() {
+        for item in library.devices where selected.contains(item.id) && !linked(item.id) {
+            var draft = AccessoryDraft()
+            draft.link(item)
+            let accessory = Accessory(name: item.name, setupCode: "")
+            draft.apply(to: accessory)
+            context.insert(accessory)
+        }
+        do { try context.save(); dismiss() }
+        catch { context.rollback(); failed = true }
+    }
+}

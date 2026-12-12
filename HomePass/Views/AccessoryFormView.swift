@@ -12,6 +12,9 @@ struct AccessoryFormView: View {
     @State private var suggested = AccessoryDraft()
     @State private var loading = false
     @State private var error: String?
+    @State private var pickingHome = false
+    @State private var scanning = false
+    @State private var duplicateName: String?
     private let editing: Accessory?
 
     init(draft: AccessoryDraft, editing: Accessory?) {
@@ -37,6 +40,15 @@ struct AccessoryFormView: View {
                         .font(.headline)
                         .textInputAutocapitalization(.sentences)
                 }.padding(.vertical, 6)
+                Button(draft.homeAccessoryID == nil ? "Apple Ev ile eşleştir" : "Apple Ev · " + (draft.homeName ?? ""),
+                       systemImage: "house") { pickingHome = true }
+                if draft.homeAccessoryID != nil {
+                    Button("Bağlantıyı kaldır", role: .destructive) {
+                        draft.homeAccessoryID = nil
+                        draft.homeName = nil
+                        draft.firmware = nil
+                    }
+                }
                 if let id = draft.matterIdentity {
                     productInfo(id)
                 }
@@ -61,6 +73,7 @@ struct AccessoryFormView: View {
             }
 
             Section {
+                Button("Etiketi tara veya fotoğraftan seç", systemImage: "qrcode.viewfinder") { scanning = true }
                 Picker("Standart", selection: $draft.ecosystem) {
                     ForEach(Ecosystem.allCases) { ecosystem in
                         Text(ecosystem.displayName).tag(ecosystem)
@@ -141,6 +154,25 @@ struct AccessoryFormView: View {
                 }
             }
         }
+        .sheet(isPresented: $pickingHome) {
+            HomePicker(current: draft.homeAccessoryID) { device in
+                draft.link(device, refresh: draft.homeAccessoryID == device.id)
+            }
+        }
+        .sheet(isPresented: $scanning) {
+            NavigationStack {
+                ScannerView { scan in
+                    draft.attach(scan)
+                    scanning = false
+                } onManualEntry: { scanning = false }
+                .toolbar { Button("Vazgeç") { scanning = false } }
+            }
+        }
+        .confirmationDialog("Bu kod zaten kayıtlı", isPresented: Binding(
+            get: { duplicateName != nil }, set: { if !$0 { duplicateName = nil } }
+        ), titleVisibility: .visible) {
+            Button("Yine de kaydet", action: commit)
+        } message: { Text("Aynı kodu kullanan cihaz · " + (duplicateName ?? "")) }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: draft.matterIdentity, initial: true) { _, id in
             guard editing == nil, let catalog = MatterCatalog.shared else { return }
@@ -212,6 +244,18 @@ struct AccessoryFormView: View {
     }
 
     private func save() {
+        if let id = draft.homeAccessoryID, allAccessories.contains(where: { $0.homeAccessoryID == id && $0.uuid != editing?.uuid }) {
+            error = "Bu Apple Ev cihazı zaten kayıtlı."
+            return
+        }
+        if let match = draft.duplicate(in: allAccessories, excluding: editing?.uuid) {
+            duplicateName = match.displayName
+            return
+        }
+        commit()
+    }
+
+    private func commit() {
         if let editing {
             draft.apply(to: editing)
         } else {

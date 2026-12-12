@@ -10,6 +10,9 @@ struct AccessoryDraft {
     var category: AccessoryCategory = .unknown
     var manufacturer = ""
     var model = ""
+    var homeAccessoryID: UUID?
+    var homeName: String?
+    var firmware: String?
     var serialNumber = ""
     var attachment: Data?
     var room = ""
@@ -28,6 +31,9 @@ struct AccessoryDraft {
         manufacturer = accessory.manufacturer
         model = accessory.model
         serialNumber = accessory.serialNumber ?? ""
+        homeAccessoryID = accessory.homeAccessoryID
+        homeName = accessory.homeName
+        firmware = accessory.firmware
         attachment = accessory.attachment
         room = accessory.room
         notes = accessory.notes
@@ -77,7 +83,7 @@ struct AccessoryDraft {
 
     var isCodeValid: Bool { SetupCodeFormatter.isValid(setupCode, for: ecosystem) }
 
-    var canSave: Bool { !trimmedName.isEmpty && !SetupCodeFormatter.digits(setupCode).isEmpty }
+    var canSave: Bool { !trimmedName.isEmpty && (isCodeValid || (setupCode.isEmpty && homeAccessoryID != nil)) }
 
     /// Alanlarla tutarlı QR içeriğini döndürür. Taranan içerik alanlarla hâlâ
     /// uyuşuyorsa korunur; HomeKit için gerekirse yeniden üretilir.
@@ -116,6 +122,9 @@ struct AccessoryDraft {
         accessory.manufacturer = manufacturer.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.serialNumber = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        accessory.homeAccessoryID = homeAccessoryID
+        accessory.homeName = homeName
+        accessory.firmware = firmware
         accessory.attachment = attachment
         accessory.room = room.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.notes = notes

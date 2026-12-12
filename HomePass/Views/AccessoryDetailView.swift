@@ -18,12 +18,17 @@ struct AccessoryDetailView: View {
         ScrollView {
             VStack(spacing: 30) {
                 VStack(spacing: 8) {
+                    if accessory.setupCode.isEmpty {
+                        Button("Kod ekle", systemImage: "qrcode.viewfinder") { isEditing = true }
+                            .buttonStyle(.borderedProminent)
+                    } else {
                     Button { showCode = true } label: {
                         PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Kurulum kodunu göster")
                     .padding(.bottom, 16)
+                    }
                     Text(accessory.displayName).font(.title3.bold())
                     Text(accessory.category == .unknown ? accessory.ecosystem.displayName : accessory.category.displayName)
                         .font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
@@ -41,6 +46,14 @@ struct AccessoryDetailView: View {
                     }.fixedSize(horizontal: false, vertical: true)
                     Divider()
                     field("Seri numarası", accessory.serialNumber ?? "")
+                    if let home = accessory.homeName {
+                        Divider()
+                        field("Apple Ev", home)
+                    }
+                    if let version = accessory.firmware, !version.isEmpty {
+                        Divider()
+                        field("Aygıt yazılımı", version)
+                    }
                     if !accessory.room.isEmpty {
                         Divider()
                         field("Oda", accessory.room)
@@ -80,8 +93,10 @@ struct AccessoryDetailView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
+                    if !accessory.setupCode.isEmpty {
                     Button("Kurulum kodunu göster", systemImage: "qrcode") { showCode = true }
                     Button("Kodu kopyala", systemImage: "doc.on.doc", action: copyCode)
+                    }
                     Button(accessory.isFavorite ? "Favorilerden çıkar" : "Favorilere ekle",
                            systemImage: accessory.isFavorite ? "star.slash" : "star") {
                         accessory.isFavorite.toggle()
@@ -164,7 +179,7 @@ struct AccessoryDetailView: View {
     }
 
     private func copyCode() {
-        UIPasteboard.general.string = accessory.setupCode
+        CodeClipboard.copy(accessory.setupCode)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         copied = true
         Task {
