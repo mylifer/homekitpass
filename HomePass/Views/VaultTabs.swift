@@ -188,6 +188,8 @@ private struct Overview: View {
         .foregroundStyle(.white).padding(24)
         .background(LinearGradient(colors: [Color(red: 0.03,green: 0.14,blue: 0.32), Color(red: 0,green: 0.35,blue: 0.61), Color(red: 0,green: 0.50,blue: 0.51)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 32))
         .shadow(color: .blue.opacity(0.16), radius: 14, y: 7)
+        .opacity(appeared || reduce ? 1 : 0.15)
+        .offset(y: appeared || reduce ? 0 : 14)
         .animation(reduce ? nil : .smooth, value: progress)
     }
 

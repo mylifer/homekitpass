@@ -186,8 +186,9 @@ struct InventoryEditor: View {
             error = "Garanti bitişi satın almadan önce olamaz."; return
         }
         if !draft.manual.isEmpty && Inventory.link(draft.manual) == nil { error = "Geçerli bir https bağlantısı gir."; return }
-        if !note.isEmpty { draft.log = Date.now.formatted(date: .abbreviated, time: .omitted) + " · " + note + "\n" + draft.log }
-        draft.apply(to: item)
+        var saved = draft
+        if !note.isEmpty { saved.log = Date.now.formatted(date: .abbreviated, time: .omitted) + " · " + note + "\n" + draft.log }
+        saved.apply(to: item)
         do { try context.save(); dismiss() }
         catch { context.rollback(); self.error = "Kaydedilemedi." }
     }

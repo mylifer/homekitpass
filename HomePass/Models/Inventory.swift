@@ -81,3 +81,15 @@ extension Inventory {
         return (price,date)
     }
 }
+
+extension AccessoryDraft {
+    // A shared model is only a hint. A conflicting serial rules out the suggestion.
+    func matchScore(for candidate: Accessory) -> Int {
+        let incoming = SerialReader.key(serialNumber)
+        let other = SerialReader.key(candidate.effectiveSerial)
+        if !incoming.isEmpty && !other.isEmpty { return incoming == other ? 2 : 0 }
+        let product = SerialReader.key(model)
+        guard !product.isEmpty, product == SerialReader.key(candidate.model) else { return 0 }
+        return 1
+    }
+}

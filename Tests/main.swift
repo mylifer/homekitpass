@@ -146,3 +146,66 @@ let summary = try BackupService.importData(inventoryData, into: destination)
 let restored = try destination.fetch(FetchDescriptor<Accessory>())
 precondition(summary.inserted == 1 && restored.first?.receipt == lamp.receipt && restored.first?.price == lamp.price)
 print("Inventory and receipt backup OK")
+lamp.model = "L930"
+precondition(fromLabel.matchScore(for: lamp) == 1)
+lamp.serialNumber = "ab1234"
+precondition(fromLabel.matchScore(for: lamp) == 2)
+lamp.serialNumber = "AB1235"
+precondition(fromLabel.matchScore(for: lamp) == 0)
+
+// Build 5 on-disk schema. Check lightweight migration independently of JSON restore.
+enum BuildFive {
+    @Model
+    final class Accessory {
+        var uuid: UUID = UUID()
+        var name: String = ""
+        /// HomeKit için "123-45-678", Matter için "1234-567-8901" biçiminde.
+        var setupCode: String = ""
+        /// QR kodun ham içeriği: "X-HM://..." veya "MT:...".
+        var setupPayload: String?
+        /// HomeKit kurulum kimliği (4 karakter), QR üretmek için gereklidir.
+        var setupID: String?
+        var ecosystemRaw: String = Ecosystem.homeKit.rawValue
+        var categoryRaw: Int = AccessoryCategory.unknown.rawValue
+        var productName: String?
+        var manufacturer: String = ""
+        var model: String = ""
+        var homeAccessoryID: UUID?
+        var homeName: String?
+        var firmware: String?
+        var serialNumber: String?
+        @Attribute(.externalStorage) var attachment: Data?
+        var room: String = ""
+        var notes: String = ""
+        var isFavorite: Bool = false
+        var createdAt: Date = Date()
+        var updatedAt: Date = Date()
+        init() {}
+    }
+}
+
+func checkMigration() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("test.store")
+    let uuid = UUID()
+    do {
+        let oldStore = try ModelContainer(for: BuildFive.Accessory.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+        let oldContext = ModelContext(oldStore)
+        let fixture = BuildFive.Accessory()
+        fixture.uuid = uuid
+        fixture.name = "Önceki cihaz"
+        fixture.setupCode = "325-49-945"
+        fixture.attachment = Data([7,8,9])
+        oldContext.insert(fixture)
+        try oldContext.save()
+    }
+    let store = try ModelContainer(for: Accessory.self, configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+    let migratedContext = ModelContext(store)
+    let saved = try migratedContext.fetch(FetchDescriptor<Accessory>())
+    precondition(saved.count == 1 && saved[0].uuid == uuid && saved[0].setupCode == "325-49-945")
+    precondition(saved[0].archivedAt == nil && saved[0].attachment == Data([7,8,9]))
+    print("Build 5 store migration OK")
+}
+try checkMigration()

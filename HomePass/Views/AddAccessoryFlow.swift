@@ -60,7 +60,7 @@ struct AddAccessoryFlow: View {
         let missing = accessories.filter {
             $0.setupCode.isEmpty && (search.isEmpty ||
                 [$0.name, $0.room, $0.homeName ?? "", $0.model].contains { $0.localizedStandardContains(search) })
-        }
+        }.sorted { incoming.matchScore(for: $0) > incoming.matchScore(for: $1) }
         return List {
             if let existing = incoming.duplicate(in: accessories, excluding: nil) {
                 Section("Bu kod zaten kayıtlı") {
@@ -91,6 +91,12 @@ struct AddAccessoryFlow: View {
                             draft = linked
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
+                                let score = incoming.matchScore(for: item)
+                                if score > 0 {
+                                    Label(score == 2 ? "Seri numarası eşleşiyor" : "Aynı model · Cihazı doğrula",
+                                          systemImage: score == 2 ? "checkmark.seal" : "magnifyingglass")
+                                        .foregroundStyle(Color.accentColor).font(.caption.bold())
+                                }
                                 AccessoryRow(accessory: item)
                                 Text([item.homeName ?? "", item.room].filter { !$0.isEmpty }.joined(separator: " · "))
                                     .font(.caption).foregroundStyle(.secondary)
