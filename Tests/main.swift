@@ -44,3 +44,34 @@ for (raw, serial) in samples {
     precondition(scan.serialNumber == serial && scan.resolvedPayload == raw)
 }
 print("Serial OK")
+
+let homeDevice = HomeDevice(id: UUID(), home: "Ev", name: "Okuma lambası", room: "Salon",
+                            manufacturer: "Test", model: "A", serial: "XYZ", firmware: "1.0",
+                            category: .lightbulb, reachable: false)
+var linked = AccessoryDraft()
+linked.link(homeDevice)
+precondition(linked.canSave && linked.setupCode.isEmpty && linked.resolvedPayload == nil)
+linked.attach(SetupCodeParser.parse(hk)!)
+precondition(linked.name == homeDevice.name && linked.resolvedPayload == hk)
+let stored = Accessory(name: "", setupCode: "")
+linked.apply(to: stored)
+precondition(linked.duplicate(in: [stored], excluding: stored.uuid) == nil)
+precondition(linked.duplicate(in: [stored], excluding: nil)?.uuid == stored.uuid)
+let snapshot = try BackupService.exportData([stored])
+let decoder = JSONDecoder()
+decoder.dateDecodingStrategy = .iso8601
+let backup = try decoder.decode(BackupFile.self, from: snapshot)
+precondition(backup.accessories.first?.homeAccessoryID == homeDevice.id)
+let secret = "örn. geçici yedek 🔑"
+let sealed = try ProtectedBackup.seal(snapshot, password: secret)
+precondition(ProtectedBackup.isProtected(sealed) && !ProtectedBackup.isProtected(snapshot))
+let decrypted = try ProtectedBackup.open(sealed, password: secret)
+precondition(decrypted == snapshot)
+precondition((try? ProtectedBackup.open(sealed, password: "wrong")) == nil)
+var envelope = try JSONSerialization.jsonObject(with: sealed) as! [String: Any]
+var bytes = Data(base64Encoded: envelope["sealed"] as! String)!
+bytes[20] ^= 1
+envelope["sealed"] = bytes.base64EncodedString()
+let altered = try JSONSerialization.data(withJSONObject: envelope)
+precondition((try? ProtectedBackup.open(altered, password: secret)) == nil)
+print("Apple Home link and authenticated backup OK")

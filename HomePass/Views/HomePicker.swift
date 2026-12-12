@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 @MainActor
-final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
+final class HomeLibrary: NSObject, ObservableObject, @preconcurrency HMHomeManagerDelegate {
     @Published var devices: [HomeDevice] = []
     @Published var loaded = false
     @Published var denied = false
@@ -24,11 +24,9 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
         denied = manager.authorizationStatus.contains(.restricted) || (manager.authorizationStatus.contains(.determined) && !manager.authorizationStatus.contains(.authorized))
         devices = manager.homes.flatMap { home in
             home.accessories.map { device in
-                let serial = device.services.flatMap(\.characteristics)
-                    .first { $0.characteristicType == HMCharacteristicTypeSerialNumber }?.value as? String
                 return HomeDevice(id: device.uniqueIdentifier, home: home.name, name: device.name,
                                   room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
-                                  model: device.model ?? "", serial: serial ?? "", firmware: device.firmwareVersion ?? "",
+                                  model: device.model ?? "", serial: "", firmware: device.firmwareVersion ?? "",
                                   category: Self.category(device.category.categoryType), reachable: device.isReachable)
             }
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

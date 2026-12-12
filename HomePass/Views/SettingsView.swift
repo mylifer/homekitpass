@@ -12,6 +12,15 @@ struct SettingsView: View {
     @State private var showImporter = false
     @State private var message: (title: String, body: String)?
 
+    @AppStorage("lastBackup") private var lastBackup: Double = 0
+    @State private var pending: Data?
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var passwordPrompt = false
+    @State private var busy = false
+    @State private var confirmPlain = false
+    @State private var exportedAt = Date()
+
     private var appVersion: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -22,6 +31,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                LockSetting()
                 Section {
                     if Persistence.isCloudSyncEnabled {
                         let signedIn = FileManager.default.ubiquityIdentityToken != nil
@@ -39,22 +49,24 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button {
-                        export()
-                    } label: {
-                        Label("Yedeği dışa aktar", systemImage: "square.and.arrow.up")
+                    if lastBackup > 0 {
+                        let date = Date(timeIntervalSince1970: lastBackup)
+                        LabeledContent("Son dışa aktarım", value: date.formatted(date: .abbreviated, time: .shortened))
+                        if accessories.contains(where: { $0.updatedAt > date }) {
+                            Label("Yedeklenmemiş değişiklikler var", systemImage: "clock").foregroundStyle(.orange)
+                        }
                     }
-                    .disabled(accessories.isEmpty)
-
-                    Button {
-                        showImporter = true
-                    } label: {
-                        Label("Yedekten geri yükle", systemImage: "square.and.arrow.down")
-                    }
+                    Button("Parolalı yedek oluştur", systemImage: "lock.doc") {
+                        pending = nil
+                        passwordPrompt = true
+                    }.disabled(accessories.isEmpty)
+                    Button("Yedekten geri yükle", systemImage: "square.and.arrow.down") { showImporter = true }
+                    Button("Şifresiz JSON aktar", systemImage: "doc") { confirmPlain = true }
+                        .disabled(accessories.isEmpty)
                 } header: {
                     Text("Yedekleme")
                 } footer: {
-                    Text("Yedek, kodları ve ekli fotoğrafları şifrelenmemiş JSON biçiminde içerir. Güvenli bir yerde saklayın. Dosyalar uygulamasında iCloud Drive ya da Google Drive'ı seçerek kaydedebilirsiniz. Geri yüklemede mevcut kayıtlar silinmez; aynı kayıt varsa daha yeni olan korunur.")
+                    Text("Parolalı yedek kodları ve fotoğrafları birlikte korur. Parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
                 }
 
                 Section("Hakkında") {
@@ -62,11 +74,30 @@ struct SettingsView: View {
                     LabeledContent("Sürüm", value: appVersion)
                 }
             }
+            .disabled(busy)
+            .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
+            .interactiveDismissDisabled(busy)
+            .confirmationDialog("Şifresiz yedek oluşturulsun mu?", isPresented: $confirmPlain, titleVisibility: .visible) {
+                Button("Şifresiz aktar", role: .destructive) { export(password: nil) }
+            } message: { Text("Dosyaya erişebilen herkes kurulum kodlarını, ev bilgilerini ve fotoğrafları görebilir.") }
+            .alert(pending == nil ? "Yedek parolası belirle" : "Yedeğin kilidini aç", isPresented: $passwordPrompt) {
+                SecureField("Parola", text: $password)
+                if pending == nil { SecureField("Parola tekrarı", text: $confirmation) }
+                Button("Vazgeç", role: .cancel) { clearPrompt() }
+                Button("Devam") {
+                    let secret = password
+                    if let data = pending { restore(data, password: secret) }
+                    else { export(password: secret) }
+                    clearPrompt()
+                }.disabled(pending == nil ? (password.count < 10 || password != confirmation) : password.isEmpty)
+            } message: {
+                Text(pending == nil ? "En az 10 karakter kullan. Bu parola uygulamada saklanmaz." : "Bu dosyayı oluştururken kullandığın parolayı gir.")
+            }
             .navigationTitle("Ayarlar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Bitti") { dismiss() }
+                    Button("Bitti") { dismiss() }.disabled(busy)
                 }
             }
             .fileExporter(
@@ -75,8 +106,10 @@ struct SettingsView: View {
                 contentType: .json,
                 defaultFilename: BackupService.defaultFileName
             ) { result in
+                exportDocument = nil
                 switch result {
                 case .success:
+                    lastBackup = exportedAt.timeIntervalSince1970
                     message = ("Yedek kaydedildi", "\(accessories.count) aksesuar dışa aktarıldı.")
                 case .failure(let error):
                     message = ("Yedek kaydedilemedi", error.localizedDescription)
@@ -96,12 +129,26 @@ struct SettingsView: View {
         }
     }
 
-    private func export() {
-        do {
-            exportDocument = BackupDocument(data: try BackupService.exportData(accessories))
-            showExporter = true
-        } catch {
-            message = ("Yedek oluşturulamadı", error.localizedDescription)
+    private func clearPrompt() {
+        password = ""
+        confirmation = ""
+        pending = nil
+    }
+
+    private func export(password: String?) {
+        busy = true
+        exportedAt = Date()
+        Task {
+            defer { busy = false }
+            do {
+                let json = try BackupService.exportData(accessories)
+                let data = try await Task.detached {
+                    if let password { return try ProtectedBackup.seal(json, password: password) }
+                    return json
+                }.value
+                exportDocument = BackupDocument(data: data)
+                showExporter = true
+            } catch { message = ("Yedek oluşturulamadı", error.localizedDescription) }
         }
     }
 
@@ -111,13 +158,28 @@ struct SettingsView: View {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let data = try Data(contentsOf: url)
-            let summary = try BackupService.importData(data, into: modelContext)
-            var lines = ["\(summary.inserted) yeni aksesuar eklendi."]
-            if summary.updated > 0 { lines.append("\(summary.updated) kayıt güncellendi.") }
-            if summary.skipped > 0 { lines.append("\(summary.skipped) kayıt zaten güncel.") }
-            message = ("Geri yükleme tamamlandı", lines.joined(separator: "\n"))
-        } catch {
-            message = ("Geri yükleme başarısız", "Dosya okunamadı: \(error.localizedDescription)")
+            if ProtectedBackup.isProtected(data) {
+                pending = data
+                passwordPrompt = true
+            } else { restore(data, password: nil) }
+        } catch { message = ("Dosya okunamadı", error.localizedDescription) }
+    }
+
+    private func restore(_ data: Data, password: String?) {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let json = try await Task.detached {
+                    if let password { return try ProtectedBackup.open(data, password: password) }
+                    return data
+                }.value
+                let summary = try BackupService.importData(json, into: modelContext)
+                message = ("Geri yükleme tamamlandı", "\(summary.inserted) yeni · \(summary.updated) güncellendi · \(summary.skipped) atlandı")
+            } catch {
+                modelContext.rollback()
+                message = ("Geri yükleme başarısız", error.localizedDescription)
+            }
         }
     }
 }

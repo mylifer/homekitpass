@@ -60,8 +60,8 @@ enum BackupService {
                     setupPayload: a.setupPayload, setupID: a.setupID,
                     ecosystem: a.ecosystemRaw, category: a.categoryRaw,
                     manufacturer: a.manufacturer, model: a.model,
-                    serialNumber: a.serialNumber, homeAccessoryID: a.homeAccessoryID,
-                    homeName: a.homeName, firmware: a.firmware, attachment: a.attachment, room: a.room,
+                    homeAccessoryID: a.homeAccessoryID,
+                    homeName: a.homeName, firmware: a.firmware, serialNumber: a.serialNumber, attachment: a.attachment, room: a.room,
                     notes: a.notes, isFavorite: a.isFavorite,
                     createdAt: a.createdAt, updatedAt: a.updatedAt
                 )
