@@ -13,6 +13,7 @@ struct SettingsView: View {
     @State private var showImporter = false
     @State private var message: (title: String, body: String)?
 
+    @AppStorage("autoDate") private var autoDate = 0.0
     @AppStorage("lastBackup") private var lastBackup: Double = 0
     @State private var pending: Data?
     @State private var password = ""
@@ -52,13 +53,14 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    if lastBackup > 0 {
-                        let date = Date(timeIntervalSince1970: lastBackup)
+                    if max(lastBackup, autoDate) > 0 {
+                        let date = Date(timeIntervalSince1970: max(lastBackup, autoDate))
                         LabeledContent("Son dışa aktarım", value: date.formatted(date: .abbreviated, time: .shortened))
                         if accessories.contains(where: { $0.updatedAt > date }) {
                             Label("Yedeklenmemiş değişiklikler var", systemImage: "clock").foregroundStyle(.orange)
                         }
                     }
+                    NavigationLink("Otomatik parolalı yedek") { BackupOptions() }
                     Button("Parolalı yedek oluştur", systemImage: "lock.doc") {
                         pending = nil
                         passwordPrompt = true

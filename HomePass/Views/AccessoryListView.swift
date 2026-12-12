@@ -147,10 +147,10 @@ struct AccessoryListView: View {
                         }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                             .transition(reduce ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
                     } else {
-                    ForEach(section.items) { row(for: $0) }
-                        .onDelete { offsets in
-                            if let index = offsets.first { pendingDelete = section.items[index] }
-                        }
+                        ForEach(section.items) { row(for: $0) }
+                            .onDelete { offsets in
+                                if let index = offsets.first { pendingDelete = section.items[index] }
+                            }
                     }
                 }
             }

@@ -8,6 +8,7 @@ struct HomePassApp: App {
     var body: some Scene {
         WindowGroup {
             VaultTabs()
+                .modifier(AutomaticBackup())
                 .background(PrivacyShield())
         }
         .modelContainer(container)

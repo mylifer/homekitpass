@@ -79,6 +79,8 @@ private struct Overview: View {
     @Binding var tab: Int
     @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.updatedAt, order: .reverse)
     private var items: [Accessory]
+    @AppStorage("autoDate") private var autoDate = 0.0
+    @AppStorage("autoFailed") private var autoFailed = false
     @AppStorage("lastBackup") private var lastBackup = 0.0
     @AppStorage("showFavs") private var showFavs = true
     @AppStorage("showRecent") private var showRecent = true
@@ -106,9 +108,9 @@ private struct Overview: View {
                             Button("Elle ekle", systemImage: "keyboard") { mode = .manual }
                         }.padding(22).vaultGlass()
                     } else {
-                        if let latest = items.first, latest.updatedAt.timeIntervalSince1970 > lastBackup {
+                        if let latest = items.first, autoFailed || latest.updatedAt.timeIntervalSince1970 > max(lastBackup, autoDate) {
                             Button { tab = 3 } label: {
-                                Label(lastBackup == 0 ? "İlk parolalı yedeğini oluştur" : "Yedeklenmemiş değişiklikler var",
+                                Label(autoFailed ? "Otomatik yedekleme başarısız" : max(lastBackup, autoDate) == 0 ? "İlk parolalı yedeğini oluştur" : "Yedeklenmemiş değişiklikler var",
                                       systemImage: "externaldrive.badge.exclamationmark")
                                     .font(.subheadline.weight(.medium))
                             }
