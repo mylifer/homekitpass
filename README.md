@@ -73,3 +73,11 @@ Proje Xcode 16'nın klasör senkronizasyonunu kullanır; `HomePass/` klasörüne
 
 - **HomeKit QR**: `X-HM://` + 9 karakter base36 (kurulum kodu, bayraklar, kategori) + 4 karakter kurulum kimliği. Uygulama kurulum kimliği bilinen her HomeKit kodu için QR'ı yeniden üretebilir. Kimlik yoksa yalnızca 8 haneli kod gösterilir; Ev uygulamasında "Kodu elle gir" ile kullanılabilir.
 - **Matter QR**: `MT:` + base38. Kayıtlı QR içeriği aynen gösterilir; ayrıca 11 haneli manuel kod hesaplanır.
+
+## Ürün bilgileri ve gizlilik
+
+Matter QR kodlarındaki ve 21 haneli geçerli manuel kodlardaki VID/PID çifti, [CSA Distributed Compliance Ledger](https://on.dcl.csa-iot.org/) kayıtlarının uygulamaya dahil edilen kopyasında aranır. Tarama sırasında bir sunucuya veri gönderilmez. Üretici için vendorName, ürün adı için productName, model için varsa partNumber kullanılır. Ürün adını ve diğer alanları kaydetmeden önce düzeltebilirsiniz. Önceki kayıtlar için düzenleme ekranındaki katalog satırına dokunarak boş alanları tamamlayabilirsiniz.
+
+HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Seri numarası yalnızca bunu ayrıca içeren desteklenen Matter QR kodlarından alınır. Fotoğraf ekleri ve kodlar dışa aktarılan JSON içinde şifrelenmez.
+
+Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` çalıştırın. macOS üzerinde `bash Scripts/check-products.sh` ile örnek taramaları ve eski yedeklerin uyumluluğunu doğrulayın.

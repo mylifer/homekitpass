@@ -45,6 +45,7 @@ struct AccessoryDraft {
         case let .matterPayload(payload, raw):
             ecosystem = .matter
             setupCode = payload.manualPairingCode
+            serialNumber = payload.serialNumber ?? ""
             setupPayload = raw
         case let .homeKitCode(code):
             ecosystem = .homeKit

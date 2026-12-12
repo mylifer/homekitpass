@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Xcode sürümü
@@ -30,3 +30,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG CLOUDKIT_SYNC'
+      - name: Matter eşleşmesi ve eski yedekleri doğrula
+        run: |
+          bash Scripts/check-products.sh
+          find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/HomePass.app/MatterCatalog.json' | grep 'MatterCatalog.json'

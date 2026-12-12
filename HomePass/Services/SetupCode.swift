@@ -177,6 +177,7 @@ struct MatterSetupPayload: Equatable {
     var discoveryCapabilities: Int
     var discriminator: Int
     var passcode: Int
+    var serialNumber: String?
 
     init?(payload: String) {
         let upper = payload.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -193,6 +194,7 @@ struct MatterSetupPayload: Equatable {
         discoveryCapabilities = reader.read(8)
         discriminator = reader.read(12)
         passcode = reader.read(27)
+        serialNumber = Self.serial(in: bytes.dropFirst(11))
 
         guard version == 0, passcode > 0, passcode < 100_000_000 else { return nil }
     }
@@ -205,6 +207,46 @@ struct MatterSetupPayload: Equatable {
         let chunk3 = passcode >> 14
         let base = "\(chunk1)" + String(format: "%05d", chunk2) + String(format: "%04d", chunk3)
         return SetupCodeFormatter.formatMatter(base + "\(Verhoeff.checkDigit(for: base))")
+    }
+
+    // Matter optional data is an anonymous TLV structure. Only context tag 0
+    // is a serial number. Ignore unsupported or malformed optional data.
+    private static func serial(in data: ArraySlice<UInt8>) -> String? {
+        guard data.first == 0x15, data.last == 0x18 else { return nil }
+        var fields = data.dropFirst().dropLast()
+        var serial: String?
+        while !fields.isEmpty {
+            guard let control = fields.popFirst(), control >> 5 == 1,
+                  let tag = fields.popFirst() else { return nil }
+            let type = Int(control & 31)
+            let count: Int
+            switch type {
+            case 0...7: count = 1 << (type % 4)
+            case 8, 9, 20: count = 0
+            case 10, 11: count = type == 10 ? 4 : 8
+            case 12...19:
+                let size = 1 << (type % 4)
+                guard fields.count >= size else { return nil }
+                let length = fields.prefix(size).reversed().reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+                fields = fields.dropFirst(size)
+                guard length <= fields.count else { return nil }
+                count = Int(length)
+            default: return nil
+            }
+            guard fields.count >= count else { return nil }
+            let value = fields.prefix(count)
+            fields = fields.dropFirst(count)
+            guard tag == 0 else { continue }
+            guard serial == nil else { return nil }
+            if (12...15).contains(type), (1...32).contains(count),
+               let text = String(bytes: value, encoding: .utf8),
+               text.rangeOfCharacter(from: .controlCharacters) == nil {
+                serial = text
+            } else if (4...6).contains(type) {
+                serial = String(value.reversed().reduce(UInt32(0)) { ($0 << 8) | UInt32($1) })
+            } else { return nil }
+        }
+        return serial
     }
 
     private static func base38Decode(_ string: String) -> [UInt8]? {
