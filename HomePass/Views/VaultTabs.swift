@@ -3,7 +3,11 @@ import SwiftUI
 import UserNotifications
 
 struct VaultTabs: View {
+    #if PREVIEW_INVENTORY && targetEnvironment(simulator)
+    @State private var tab = UserDefaults.standard.integer(forKey: "previewTab")
+    #else
     @State private var tab = 0
+    #endif
     @AppStorage("openScanner") private var openScanner = false
     @State private var shortcut = false
     @Environment(\.scenePhase) private var phase

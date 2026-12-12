@@ -1,0 +1,32 @@
+name: Simulator preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Preview synthetic inventory on iOS
+        run: |
+          set -eu
+          id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,group in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in group if "iPhone" in d["name"]))')
+          xcrun simctl boot "$id"
+          xcodebuild -quiet -scheme HomePass -project HomePass.xcodeproj -configuration Debug -destination "id=$id" -derivedDataPath /tmp/preview CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY' build
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" /tmp/preview/Build/Products/Debug-iphonesimulator/HomePass.app
+          mkdir screenshots
+          for number in 0 1 2 3; do
+            if [ "$number" = 1 ]; then xcrun simctl ui "$id" appearance dark; fi
+            xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -previewTab "$number" -grid YES
+            sleep 8
+            xcrun simctl io "$id" screenshot screenshots/"$number".png
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator
+          path: screenshots
+          retention-days: 3
