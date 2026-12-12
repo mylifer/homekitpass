@@ -29,12 +29,15 @@ struct ScannerView: View {
             case .checking:
                 ProgressView().tint(.white)
             case .ready:
-                DataScannerRepresentable(numeric: $numeric) { result in
-                    guard !isReadingPhoto else { return }
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    onResult(result)
+                if isReadingPhoto {
+                    ProgressView().tint(.white)
+                } else {
+                    DataScannerRepresentable(numeric: $numeric) { result in
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        onResult(result)
+                    }
+                    .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
             case .denied:
                 unavailable(
                     title: "Kamera izni yok",

@@ -11,7 +11,10 @@ struct ProductLabel: Equatable {
 
     init(lines: [String]) {
         for line in lines.flatMap({ $0.components(separatedBy: .newlines) }) {
-            let parts = line.split(maxSplits: 1, whereSeparator: { $0 == ":" || $0 == "：" })
+            let normalized = line.replacingOccurrences(
+                of: #"(?i)^\s*(model(?: no\.?| number| numarası)?|s/n|sn|serial number|üretici|manufacturer|product name|ürün adı)\s+([A-Za-z0-9])"#,
+                with: "$1:$2", options: .regularExpression)
+            let parts = normalized.split(maxSplits: 1, whereSeparator: { $0 == ":" || $0 == "：" })
             guard parts.count == 2 else { continue }
             let key = parts[0].trimmingCharacters(in: .whitespaces).lowercased()
             let value = parts[1].trimmingCharacters(in: .whitespaces)
@@ -19,7 +22,8 @@ struct ProductLabel: Equatable {
                   !value.uppercased().contains("X-HM:") else { continue }
             switch key {
             case "model", "model no", "model no.", "model number", "model numarası":
-                model = String(value.components(separatedBy: " Ver:")[0].prefix(64))
+                let raw = value.components(separatedBy: " Ver:")[0]
+                model = String(raw.components(separatedBy: " S/N:")[0].prefix(64))
             case "manufacturer", "manufactured by", "üretici", "marka", "brand":
                 manufacturer = value
             case "product", "product name", "ürün adı", "ürün":
@@ -58,6 +62,13 @@ extension AccessoryDraft {
         if manufacturer.isEmpty { manufacturer = label.manufacturer }
         if serialNumber.isEmpty { serialNumber = label.serial }
         if productName.isEmpty { productName = label.name }
+        completeFromModel()
+    }
+
+    mutating func resolveProduct() {
+        if let id = matterIdentity, let catalog = MatterCatalog.shared {
+            fillProduct(id, from: catalog)
+        }
         completeFromModel()
     }
 

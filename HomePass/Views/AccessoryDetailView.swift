@@ -14,7 +14,14 @@ struct AccessoryDetailView: View {
     @State private var showPhoto = false
     @Environment(\.dynamicTypeSize) private var textSize
 
+    private var resolvedDetails: AccessoryDraft {
+        var details = AccessoryDraft(accessory: accessory)
+        details.resolveProduct()
+        return details
+    }
+
     var body: some View {
+        let details = resolvedDetails
         ScrollView {
             VStack(spacing: 30) {
                 VStack(spacing: 8) {
@@ -22,12 +29,12 @@ struct AccessoryDetailView: View {
                         Button("Kod ekle", systemImage: "qrcode.viewfinder") { isEditing = true }
                             .buttonStyle(.borderedProminent)
                     } else {
-                    Button { showCode = true } label: {
-                        PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Kurulum kodunu göster")
-                    .padding(.bottom, 16)
+                        Button { showCode = true } label: {
+                            PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Kurulum kodunu göster")
+                        .padding(.bottom, 16)
                     }
                     Text(accessory.displayName).font(.title3.bold())
                     Text(accessory.category == .unknown ? accessory.ecosystem.displayName : accessory.category.displayName)
@@ -37,19 +44,22 @@ struct AccessoryDetailView: View {
                 .padding(.vertical, 18)
 
                 card {
-                    if let product = accessory.productName, !product.isEmpty, product != accessory.displayName {
-                        field("Ürün adı", product)
+                    if !details.productName.isEmpty && details.productName != accessory.displayName {
+                        field("Ürün adı", details.productName)
                         Divider()
                     }
                     let stacked = textSize.isAccessibilitySize
                     let layout = stacked ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
                     layout {
-                        field("Üretici", accessory.manufacturer)
+                        field("Üretici", details.manufacturer)
                         Divider()
-                        field("Model", accessory.model)
+                        field("Model", details.model)
                     }.fixedSize(horizontal: false, vertical: true)
                     Divider()
                     field("Seri numarası", accessory.serialNumber ?? "")
+                    if details.model.isEmpty || details.manufacturer.isEmpty {
+                        Button("Ürün bilgilerini tamamla", systemImage: "wand.and.stars") { isEditing = true }
+                    }
                     if let home = accessory.homeName {
                         Divider()
                         field("Apple Ev", home)
@@ -150,7 +160,7 @@ struct AccessoryDetailView: View {
         }
         .sheet(isPresented: $isEditing) {
             NavigationStack {
-                AccessoryFormView(draft: AccessoryDraft(accessory: accessory), editing: accessory)
+                AccessoryFormView(draft: details, editing: accessory)
             }
         }
         .confirmationDialog("\(accessory.displayName) silinsin mi?", isPresented: $confirmDelete, titleVisibility: .visible) {

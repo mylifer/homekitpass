@@ -56,7 +56,7 @@ struct AddAccessoryFlow: View {
         return List {
             if let existing = incoming.duplicate(in: accessories, excluding: nil) {
                 Section("Bu kod zaten kayıtlı") {
-                    if scan.code.isFullPayload && existing.setupPayload == nil {
+                    if scan.code.isFullPayload && (existing.setupPayload == nil || existing.setupPayload == incoming.setupPayload) {
                         Button("QR ile eksik bilgileri tamamla", systemImage: "wand.and.stars") {
                             var linked = AccessoryDraft(accessory: existing)
                             linked.attachLabel(scan)

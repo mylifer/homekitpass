@@ -94,3 +94,9 @@ Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` 
 Uygulama kilidi isteğe bağlıdır. Cihaz parolası veya biyometriyle açılır. Uygulama değiştirici önizlemesi gizlenir. Pano içeriği yereldir ve bir dakika sonra sona erer. Uygulama kilidi yerel veritabanını bağımsız bir parola ile şifrelemez.
 
 Parolalı JSON yedekleri sürüm 1 biçiminde, rastgele 16 bayt tuz, PBKDF2-HMAC-SHA256 (600.000 tur) ve AES-256-GCM kullanır. Yedekler ev adlarını, bağlantı kimliklerini, fotoğrafları ve kodları içerir. Eski düz JSON yedekleri okunabilir. Yeni yedekler için güncel uygulamayı kullanın.
+
+### Ürün bilgilerini tamamlama
+
+Kamerada QR algılandığında uygulama ürün bilgilerini ve etiketteki yazıları birlikte değerlendirmeye çalışır. Sadece rakam algılanırsa sayısal kodu kullanmak için onay verin. Model ve üretici için etiketin yazılı kısmını da gösterin. Eski kayıtların detayında mevcut QR veya modelden belirlenebilen bilgiler gösterilir. Değişiklikleri kalıcı yapmak için Düzenle → Kaydet yolunu izleyin.
+
+Ürün adı cihazın evdeki adından ayrı tutulur. Kamera veya fotoğraf okumasında “Model:”, “Manufacturer:”, “S/N:” gibi alanlar aranır. Etiket ve katalog sonuçlarını kaydetmeden kontrol edin. Belirsiz modellerde katalogdan elle seçim yapabilirsiniz. Katalog CSA kayıtlarına ek olarak örnek Tapo L930 etiketinin model eşleşmesini içerir.

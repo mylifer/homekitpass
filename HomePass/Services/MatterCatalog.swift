@@ -84,13 +84,18 @@ extension MatterCatalog {
     }()
 
     func identify(model: String, vendor: String) -> Entry? {
-        let key = model.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        var key = model.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if key.hasPrefix("TAPO ") { key.removeFirst(5) }
+        if let region = key.range(of: #"\s*\([A-Z]{2}\)$"#, options: .regularExpression) {
+            key.removeSubrange(region)
+        }
         guard key.count >= 4, key.contains(where: \.isNumber), key.contains(where: \.isLetter),
               let candidates = Self.index[key] else { return nil }
         let brand = vendor.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = candidates.filter { item in
             brand.isEmpty || item.vendor.caseInsensitiveCompare(brand) == .orderedSame ||
-                item.name.lowercased().hasPrefix(brand.lowercased() + " ")
+                item.name.lowercased().hasPrefix(brand.lowercased() + " ") ||
+                (item.name.hasPrefix("Tapo ") && brand.uppercased() == "TP-LINK")
         }
         return matches.count == 1 ? matches.first : nil
     }
