@@ -10,82 +10,124 @@ struct AccessoryDetailView: View {
     @State private var isEditing = false
     @State private var confirmDelete = false
     @State private var copied = false
+    @State private var showCode = false
+    @State private var showPhoto = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 16) {
-                    if let payload = accessory.setupPayload {
-                        QRCodeCard(payload: payload)
+        ScrollView {
+            VStack(spacing: 30) {
+                VStack(spacing: 8) {
+                    Button { showCode = true } label: {
+                        PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
                     }
-                    codeCard
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Kurulum kodunu göster")
+                    .padding(.bottom, 16)
+                    Text(accessory.displayName).font(.title3.bold())
+                    Text(accessory.category == .unknown ? accessory.ecosystem.displayName : accessory.category.displayName)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
                 }
-                .frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-            } footer: {
-                if accessory.setupPayload != nil {
-                    Text("Başka bir iPhone'da Ev uygulamasında “Aksesuar Ekle” deyip bu QR kodu tarayabilirsiniz.")
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                }
-            }
+                .multilineTextAlignment(.center)
+                .padding(.vertical, 18)
 
-            Section("Bilgiler") {
-                LabeledContent("Oda", value: accessory.room.isEmpty ? "—" : accessory.room)
-                LabeledContent("Kategori") {
-                    Label(accessory.category.displayName, systemImage: accessory.category.symbolName)
-                }
-                LabeledContent("Standart", value: accessory.ecosystem.displayName)
-                if !accessory.manufacturer.isEmpty {
-                    LabeledContent("Üretici", value: accessory.manufacturer)
-                }
-                if !accessory.model.isEmpty {
-                    LabeledContent("Model", value: accessory.model)
-                }
-                if let setupID = accessory.setupID {
-                    LabeledContent("Kurulum kimliği", value: setupID)
-                }
-                if let payload = accessory.setupPayload {
-                    LabeledContent("QR içeriği") {
-                        Text(payload)
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
+                card {
+                    let stacked = textSize.isAccessibilitySize
+                    let layout = stacked ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+                    layout {
+                        field("Üretici", accessory.manufacturer)
+                        Divider()
+                        field("Model", accessory.model)
+                    }.fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                    field("Seri numarası", accessory.serialNumber ?? "")
+                    if !accessory.room.isEmpty {
+                        Divider()
+                        field("Oda", accessory.room)
                     }
                 }
-            }
 
-            if !accessory.notes.isEmpty {
-                Section("Notlar") {
-                    Text(accessory.notes)
-                        .textSelection(.enabled)
+                card {
+                    field("Notlar", accessory.notes, empty: "Not yok")
+                    Divider()
+                    if let data = accessory.attachment, let image = UIImage(data: data) {
+                        Button { showPhoto = true } label: {
+                            HStack {
+                                field("Ekler", "Etiket fotoğrafı")
+                                Image(uiImage: image).resizable().scaledToFill()
+                                    .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
+                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                            }
+                        }.buttonStyle(.plain)
+                    } else {
+                        field("Ekler", "", empty: "Ek yok")
+                    }
                 }
-            }
 
-            Section {
-                LabeledContent("Eklendi", value: accessory.createdAt.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("Güncellendi", value: accessory.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                VStack(spacing: 4) {
+                    Text("Son değişiklik · \(accessory.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                    Text("Eklendi · \(accessory.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                }
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
-
-            Section {
-                Button("Aksesuarı sil", role: .destructive) {
-                    confirmDelete = true
+            .frame(maxWidth: 600)
+            .padding(20)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Button("Kurulum kodunu göster", systemImage: "qrcode") { showCode = true }
+                    Button("Kodu kopyala", systemImage: "doc.on.doc", action: copyCode)
+                    Button(accessory.isFavorite ? "Favorilerden çıkar" : "Favorilere ekle",
+                           systemImage: accessory.isFavorite ? "star.slash" : "star") {
+                        accessory.isFavorite.toggle()
+                        accessory.updatedAt = Date()
+                    }
+                    Button("Sil", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                } label: { Label("Diğer", systemImage: "ellipsis") }
+                Button("Düzenle", systemImage: "pencil") { isEditing = true }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if copied && !showCode {
+                Text("Kod kopyalandı").padding().background(.regularMaterial, in: Capsule())
+            }
+        }
+        .sheet(isPresented: $showPhoto) {
+            NavigationStack {
+                if let data = accessory.attachment, let photo = UIImage(data: data) {
+                    Image(uiImage: photo).resizable().scaledToFit()
+                        .toolbar { Button("Bitti") { showPhoto = false } }
                 }
             }
         }
-        .navigationTitle(accessory.displayName)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    accessory.isFavorite.toggle()
-                    accessory.updatedAt = Date()
-                } label: {
-                    Label("Favori", systemImage: accessory.isFavorite ? "star.fill" : "star")
+        .sheet(isPresented: $showCode) {
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 22) {
+                        if let payload = accessory.setupPayload {
+                            QRCodeCard(payload: payload)
+                        }
+                        Text(accessory.setupCode)
+                            .font(.title.bold().monospacedDigit()).textSelection(.enabled)
+                        Button(copied ? "Kopyalandı" : "Kodu kopyala",
+                               systemImage: copied ? "checkmark" : "doc.on.doc", action: copyCode)
+                            .buttonStyle(.borderedProminent)
+                        if let id = accessory.setupID { Text("Kurulum kimliği · \(id)") }
+                        if let payload = accessory.setupPayload {
+                            Text(payload).font(.caption.monospaced()).textSelection(.enabled)
+                        }
+                    }.padding().frame(maxWidth: .infinity)
                 }
+                .navigationTitle(accessory.ecosystem.displayName)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Bitti") { showCode = false } }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button("Düzenle") { isEditing = true }
-            }
+            .presentationDetents(accessory.setupPayload == nil ? [.medium, .large] : [.large])
         }
         .sheet(isPresented: $isEditing) {
             NavigationStack {
@@ -108,42 +150,54 @@ struct AccessoryDetailView: View {
         }
     }
 
-    private var codeCard: some View {
-        Button {
-            UIPasteboard.general.string = accessory.setupCode
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-            withAnimation { copied = true }
-            Task {
-                try? await Task.sleep(for: .seconds(1.5))
-                withAnimation { copied = false }
-            }
-        } label: {
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    CategoryIcon(category: accessory.category, size: 28)
-                    Text(accessory.ecosystem == .homeKit ? "HomeKit kurulum kodu" : "Matter eşleştirme kodu")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Text(accessory.setupCode)
-                    .font(.system(size: 34, weight: .semibold, design: .monospaced))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .foregroundStyle(.primary)
-                Label(copied ? "Kopyalandı" : "Kopyalamak için dokunun",
-                      systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                    .font(.caption)
-                    .foregroundStyle(copied ? .green : .secondary)
-            }
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 20, content: content)
+            .padding(20)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func field(_ title: String, _ value: String, empty: String = "Belirtilmedi") -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(value.isEmpty ? empty : value).textSelection(.enabled)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func copyCode() {
+        UIPasteboard.general.string = accessory.setupCode
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
         }
-        .buttonStyle(.plain)
     }
 }
 
-/// HomeKit etiketlerine benzeyen, taranabilir QR kod kartı.
+private struct PairingLabel: View {
+    let standard: Ecosystem
+    let code: String
+
+    var body: some View {
+        let digits = SetupCodeFormatter.digits(code)
+        HStack(spacing: 6) {
+            Image(systemName: standard == .homeKit ? "house" : "qrcode")
+                .font(.title2.bold())
+            if standard == .homeKit && digits.count == 8 {
+                Text("\(digits.prefix(4))\n\(digits.suffix(4))")
+            } else {
+                Text(code).lineLimit(2).minimumScaleFactor(0.6)
+            }
+        }
+        .font(.system(.subheadline, design: .monospaced).bold())
+        .foregroundStyle(.black)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(.white, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.black, lineWidth: 2))
+        .frame(minHeight: 44)
+    }
+}
+
 struct QRCodeCard: View {
     let payload: String
 

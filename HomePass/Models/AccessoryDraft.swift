@@ -10,6 +10,8 @@ struct AccessoryDraft {
     var category: AccessoryCategory = .unknown
     var manufacturer = ""
     var model = ""
+    var serialNumber = ""
+    var attachment: Data?
     var room = ""
     var notes = ""
     var isFavorite = false
@@ -25,6 +27,8 @@ struct AccessoryDraft {
         category = accessory.category
         manufacturer = accessory.manufacturer
         model = accessory.model
+        serialNumber = accessory.serialNumber ?? ""
+        attachment = accessory.attachment
         room = accessory.room
         notes = accessory.notes
         isFavorite = accessory.isFavorite
@@ -52,6 +56,20 @@ struct AccessoryDraft {
         if category != .unknown {
             name = category.displayName
         }
+    }
+
+    var matterIdentity: MatterIdentity? {
+        guard ecosystem == .matter else { return nil }
+        return MatterIdentity(payload: setupPayload, code: setupCode)
+    }
+
+    mutating func fillProduct(_ id: MatterIdentity, from catalog: MatterCatalog) {
+        let (vendor, product) = catalog.lookup(id)
+        if manufacturer.isEmpty { manufacturer = vendor }
+        guard let product else { return }
+        if trimmedName.isEmpty { name = product.name }
+        if model.isEmpty { model = product.model }
+        if category == .unknown { category = product.category }
     }
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -96,6 +114,8 @@ struct AccessoryDraft {
         accessory.category = category
         accessory.manufacturer = manufacturer.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        accessory.serialNumber = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        accessory.attachment = attachment
         accessory.room = room.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.notes = notes
         accessory.isFavorite = isFavorite

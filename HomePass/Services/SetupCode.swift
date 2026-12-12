@@ -275,7 +275,7 @@ enum SetupCodeParser {
         pattern: #"(?<![0-9])([0-9]{3})[-\s]?([0-9]{2})[-\s]?([0-9]{3})(?![0-9])"#
     )
     private static let matterPattern = try! NSRegularExpression(
-        pattern: #"(?<![0-9])([0-9]{4})[-\s]?([0-9]{3})[-\s]?([0-9]{4})(?![0-9])"#
+        pattern: #"(?<![0-9])([0-9]{4})[-\s]?([0-9]{3})[-\s]?([0-9]{4})(?:[-\s]?[0-9]{5}[-\s]?[0-9]{5})?(?![0-9])"#
     )
 
     /// QR içeriğini veya serbest metni çözümler.

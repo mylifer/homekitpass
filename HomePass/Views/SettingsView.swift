@@ -54,7 +54,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Yedekleme")
                 } footer: {
-                    Text("Yedek, tüm kodlarınızı içeren bir JSON dosyasıdır. Dosyalar uygulamasında iCloud Drive ya da Google Drive'ı seçerek kaydedebilirsiniz. Geri yüklemede mevcut kayıtlar silinmez; aynı kayıt varsa daha yeni olan korunur.")
+                    Text("Yedek, kodları ve ekli fotoğrafları şifrelenmemiş JSON biçiminde içerir. Güvenli bir yerde saklayın. Dosyalar uygulamasında iCloud Drive ya da Google Drive'ı seçerek kaydedebilirsiniz. Geri yüklemede mevcut kayıtlar silinmez; aynı kayıt varsa daha yeni olan korunur.")
                 }
 
                 Section("Hakkında") {

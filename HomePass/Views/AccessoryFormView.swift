@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -7,6 +8,10 @@ struct AccessoryFormView: View {
     @Query private var allAccessories: [Accessory]
 
     @State private var draft: AccessoryDraft
+    @State private var photo: PhotosPickerItem?
+    @State private var suggested = AccessoryDraft()
+    @State private var loading = false
+    @State private var error: String?
     private let editing: Accessory?
 
     init(draft: AccessoryDraft, editing: Accessory?) {
@@ -26,8 +31,15 @@ struct AccessoryFormView: View {
     var body: some View {
         Form {
             Section {
-                TextField("Ad (ör. Salon lambası)", text: $draft.name)
-                    .textInputAutocapitalization(.sentences)
+                HStack(spacing: 14) {
+                    CategoryIcon(category: draft.category, size: 48)
+                    TextField("Aksesuar adı", text: $draft.name, axis: .vertical)
+                        .font(.headline)
+                        .textInputAutocapitalization(.sentences)
+                }.padding(.vertical, 6)
+                if let id = draft.matterIdentity {
+                    productInfo(id)
+                }
                 HStack {
                     TextField("Oda", text: $draft.room)
                     if !existingRooms.isEmpty {
@@ -91,14 +103,64 @@ struct AccessoryFormView: View {
             Section("Cihaz") {
                 TextField("Üretici", text: $draft.manufacturer)
                 TextField("Model", text: $draft.model)
+                TextField("Seri numarası", text: $draft.serialNumber)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
                 Toggle("Favori", isOn: $draft.isFavorite)
             }
 
             Section("Notlar") {
-                TextField("Seri no, satın alma tarihi, Wi‑Fi bilgisi…", text: $draft.notes, axis: .vertical)
+                TextField("Not ekle…", text: $draft.notes, axis: .vertical)
                     .lineLimit(3...8)
             }
+
+            Section("Ekler") {
+                if let data = draft.attachment, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
+                    Button("Fotoğrafı kaldır", role: .destructive) {
+                        draft.attachment = nil
+                        photo = nil
+                    }
+                }
+                PhotosPicker(selection: $photo, matching: .images) {
+                    Label(loading ? "Yükleniyor…" : "Etiket fotoğrafı seç", systemImage: "photo")
+                }
+                .disabled(loading)
+                .task(id: photo) {
+                    guard let photo else { return }
+                    loading = true
+                    defer { loading = false }
+                    guard let data = try? await photo.loadTransferable(type: Data.self),
+                          let image = UIImage(data: data),
+                          let preview = await image.byPreparingThumbnail(ofSize: CGSize(width: 1800, height: 1800)),
+                          let jpeg = preview.jpegData(compressionQuality: 0.88) else {
+                        if !Task.isCancelled { error = "Fotoğraf okunamadı." }
+                        return
+                    }
+                    if !Task.isCancelled { draft.attachment = jpeg }
+                }
+            }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: draft.matterIdentity, initial: true) { _, id in
+            guard editing == nil, let catalog = MatterCatalog.shared else { return }
+            if draft.name == suggested.name { draft.name = "" }
+            if draft.manufacturer == suggested.manufacturer { draft.manufacturer = "" }
+            if draft.model == suggested.model { draft.model = "" }
+            if draft.category == suggested.category { draft.category = .unknown }
+            suggested = AccessoryDraft()
+            if let id {
+                let before = draft
+                draft.fillProduct(id, from: catalog)
+                if before.name.isEmpty { suggested.name = draft.name }
+                if before.manufacturer.isEmpty { suggested.manufacturer = draft.manufacturer }
+                if before.model.isEmpty { suggested.model = draft.model }
+                if before.category == .unknown { suggested.category = draft.category }
+            }
+        }
+        .alert("İşlem tamamlanamadı", isPresented: Binding(
+            get: { error != nil }, set: { if !$0 { error = nil } }
+        )) { Button("Tamam") {} } message: { Text(error ?? "") }
         .navigationTitle(editing == nil ? "Yeni aksesuar" : "Düzenle")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -107,7 +169,7 @@ struct AccessoryFormView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Kaydet", action: save)
-                    .disabled(!draft.canSave)
+                    .disabled(!draft.canSave || loading)
             }
         }
     }
@@ -128,6 +190,27 @@ struct AccessoryFormView: View {
         }
     }
 
+    @ViewBuilder
+    private func productInfo(_ id: MatterIdentity) -> some View {
+        if let catalog = MatterCatalog.shared {
+            let (vendor, product) = catalog.lookup(id)
+            if product != nil || !vendor.isEmpty {
+                Button {
+                    draft.fillProduct(id, from: catalog)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(product?.name ?? vendor, systemImage: "wand.and.stars")
+                            .font(.subheadline.weight(.medium))
+                        Text("Matter kataloğu · Boş alanları doldur")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }.buttonStyle(.plain)
+            } else {
+                Text("Katalogda bulunamadı · VID \(id.vendor) · PID \(id.product)").font(.footnote)
+            }
+        }
+    }
+
     private func save() {
         if let editing {
             draft.apply(to: editing)
@@ -136,7 +219,12 @@ struct AccessoryFormView: View {
             draft.apply(to: accessory)
             modelContext.insert(accessory)
         }
-        try? modelContext.save()
-        dismiss()
+        do {
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            self.error = "Aksesuar kaydedilemedi. Depolama alanını kontrol edip tekrar deneyin."
+        }
     }
 }

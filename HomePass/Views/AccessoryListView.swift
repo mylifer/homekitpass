@@ -13,7 +13,7 @@ struct AccessoryListView: View {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return accessories }
         return accessories.filter { a in
-            [a.name, a.room, a.manufacturer, a.model, a.setupCode, a.notes, a.category.displayName]
+            [a.name, a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
                 .contains { $0.localizedStandardContains(query) }
         }
     }
@@ -37,7 +37,7 @@ struct AccessoryListView: View {
                     list
                 }
             }
-            .navigationTitle("HomePass")
+            .navigationTitle("Aksesuarlar")
             .navigationDestination(for: Accessory.self) { accessory in
                 AccessoryDetailView(accessory: accessory)
             }
@@ -79,6 +79,8 @@ struct AccessoryListView: View {
                 }
             }
         }
+        .listSectionSpacing(18)
+        .textCase(nil)
         .searchable(text: $searchText, prompt: "Ad, oda, kod…")
         .overlay {
             if filtered.isEmpty {
@@ -131,9 +133,9 @@ struct AccessoryListView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("Henüz aksesuar yok", systemImage: "homekit")
+            Label("İlk aksesuarını ekle", systemImage: "qrcode.viewfinder")
         } description: {
-            Text("Cihazınızın üzerindeki HomeKit veya Matter kodunu tarayarak saklayın. Kartı kaybetseniz bile kod her zaman yanınızda olur.")
+            Text("HomeKit veya Matter etiketini tara ya da fotoğraflarından seç.")
         } actions: {
             Button {
                 addMode = .scan
@@ -160,18 +162,20 @@ struct AccessoryRow: View {
     var body: some View {
         HStack(spacing: 12) {
             CategoryIcon(category: accessory.category)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     Text(accessory.displayName)
-                        .font(.body.weight(.medium))
+                        .font(.headline)
                     if accessory.isFavorite {
                         Image(systemName: "star.fill")
                             .font(.caption2)
                             .foregroundStyle(.yellow)
                     }
                 }
-                Text(accessory.setupCode)
-                    .font(.subheadline.monospacedDigit())
+                Text([accessory.ecosystem.displayName, accessory.manufacturer, accessory.model]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                    .lineLimit(2)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -180,20 +184,20 @@ struct AccessoryRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 7)
     }
 }
 
 struct CategoryIcon: View {
     let category: AccessoryCategory
-    var size: CGFloat = 36
+    var size: CGFloat = 42
 
     var body: some View {
         Image(systemName: category.symbolName)
             .font(.system(size: size * 0.45, weight: .medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.accentColor)
             .frame(width: size, height: size)
-            .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+            .background(Color.accentColor.opacity(0.12), in: Circle())
     }
 }
 

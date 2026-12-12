@@ -64,7 +64,7 @@ struct ScannerView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
-            Text("QR kodu veya 8 haneli kodu çerçeveye alın")
+            Text("QR kodunu veya eşleştirme numarasını kameraya göster")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             HStack(spacing: 12) {
