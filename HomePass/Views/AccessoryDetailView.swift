@@ -34,7 +34,7 @@ struct AccessoryDetailView: View {
                             PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Kurulum kodunu göster")
+                        .accessibilityLabel("\(accessory.ecosystem.displayName) kurulum kodunu göster")
                         .padding(.bottom, 16)
                     }
                     Text(accessory.displayName).font(.title3.bold())
@@ -160,7 +160,7 @@ struct AccessoryDetailView: View {
                 ScrollView {
                     VStack(spacing: 22) {
                         if let payload = accessory.setupPayload {
-                            QRCodeCard(payload: payload)
+                            QRCodeCard(payload: payload, standard: accessory.ecosystem)
                         }
                         Text(accessory.setupCode)
                             .font(.title.bold().monospacedDigit()).textSelection(.enabled)
@@ -224,6 +224,20 @@ struct AccessoryDetailView: View {
     }
 }
 
+private struct PairingMark: View {
+    let standard: Ecosystem
+
+    var body: some View {
+        Image(standard == .homeKit ? .homeKitMark : .matterMark)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 30, height: 30)
+            .foregroundStyle(.black)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct PairingLabel: View {
     let standard: Ecosystem
     let code: String
@@ -231,8 +245,7 @@ private struct PairingLabel: View {
     var body: some View {
         let digits = SetupCodeFormatter.digits(code)
         HStack(spacing: 6) {
-            Image(systemName: standard == .homeKit ? "house" : "qrcode")
-                .font(.title2.bold())
+            PairingMark(standard: standard)
             if standard == .homeKit && digits.count == 8 {
                 Text("\(digits.prefix(4))\n\(digits.suffix(4))")
             } else {
@@ -250,18 +263,24 @@ private struct PairingLabel: View {
 
 struct QRCodeCard: View {
     let payload: String
+    let standard: Ecosystem
 
     var body: some View {
         Group {
             if let image = QRCodeGenerator.image(for: payload) {
-                Image(uiImage: image)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(20)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .frame(maxWidth: 260)
-                    .accessibilityLabel("Kurulum QR kodu")
+                VStack(spacing: 0) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(20)
+                    PairingMark(standard: standard)
+                        .padding(.bottom, 16)
+                }
+                .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(maxWidth: 260)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(standard.displayName) kurulum QR kodu")
             }
         }
         .padding(.top, 8)
