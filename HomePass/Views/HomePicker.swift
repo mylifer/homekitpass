@@ -24,10 +24,14 @@ final class HomeLibrary: NSObject, ObservableObject, @preconcurrency HMHomeManag
         denied = manager.authorizationStatus.contains(.restricted) || (manager.authorizationStatus.contains(.determined) && !manager.authorizationStatus.contains(.authorized))
         devices = manager.homes.flatMap { home in
             home.accessories.map { device in
+                let battery = device.services.flatMap { $0.characteristics }.first {
+                    $0.characteristicType == HMCharacteristicTypeBatteryLevel
+                }
+                let percent = (battery?.value as? NSNumber)?.intValue
                 return HomeDevice(id: device.uniqueIdentifier, home: home.name, name: device.name,
                                   room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
                                   model: device.model ?? "", serial: "", firmware: device.firmwareVersion ?? "",
-                                  category: Self.category(device.category.categoryType), reachable: device.isReachable)
+                                  category: Self.category(device.category.categoryType), reachable: device.isReachable, battery: percent.flatMap { (0...100).contains($0) ? $0 : nil })
             }
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         loaded = true
@@ -154,6 +158,7 @@ struct HomePicker: View {
                     Text(item.name).font(.headline)
                     Text([item.room, item.manufacturer, item.model].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
+                    if let battery = item.battery { Text("Pil · %\(battery)").font(.caption) }
                     if !item.reachable { Text("Çevrimdışı").font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer()
@@ -175,6 +180,9 @@ struct HomePicker: View {
             item.homeName = draft.homeName
             item.room = draft.room
             item.firmware = draft.firmware
+            item.online = draft.online
+            item.checkedAt = draft.checkedAt
+            item.batteryLevel = draft.batteryLevel
             item.model = draft.model
             item.productName = draft.productName
             item.manufacturer = draft.manufacturer

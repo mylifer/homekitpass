@@ -50,11 +50,13 @@ struct InventorySettings: View {
     @AppStorage("showFavs") private var favorites = true
     @AppStorage("showRecent") private var recent = true
     @AppStorage("maskPIN") private var mask = false
+    @AppStorage("hideRecording") private var hideRecording = true
     @State private var denied = false
     var body: some View {
         Section("Görünüm") {
             Toggle("Favorileri ana sayfada göster", isOn: $favorites)
             Toggle("Son güncellenenleri göster", isOn: $recent)
+            Toggle("Ekran kaydında uygulamayı gizle", isOn: $hideRecording)
             Toggle("Detayda kodları gizle", isOn: $mask)
         }
         Section {

@@ -14,6 +14,7 @@ struct AccessoryDetailView: View {
     @State private var copied = false
     @State private var copiedSerial = false
     @State private var showCode = false
+    @State private var printConfirm = false
     @State private var showPhoto = false
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -144,11 +145,28 @@ struct AccessoryDetailView: View {
                         accessory.isFavorite.toggle()
                         accessory.updatedAt = Date()
                     }
+                    if accessory.setupPayload != nil {
+                        Button("QR etiketi yazdır", systemImage: "printer") { printConfirm = true }
+                    }
                     Button("Sil", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 } label: { Label("Diğer", systemImage: "ellipsis") }
                 Button("Düzenle", systemImage: "pencil") { isEditing = true }
             }
         }
+        .confirmationDialog("Kurulum QR kodu yazıcıya gönderilecek", isPresented: $printConfirm, titleVisibility: .visible) {
+            Button("Yazıcı seç") {
+                guard let payload = accessory.setupPayload else { return }
+                guard let image = QRCodeGenerator.image(for: payload, scale: 24) else { return }
+                let controller = UIPrintInteractionController.shared
+                let size = CGSize(width: image.size.width + 240, height: image.size.height + 240)
+                controller.printingItem = UIGraphicsImageRenderer(size: size).image { renderer in
+                    UIColor.white.setFill()
+                    renderer.fill(CGRect(origin: .zero, size: size))
+                    image.draw(at: CGPoint(x: 120, y: 120))
+                }
+                controller.present(animated: true)
+            }
+        } message: { Text("Yalnızca güvendiğin bir yazıcıyı kullan ve etiketi güvenli bir yerde sakla.") }
         .overlay(alignment: .bottom) {
             if copied && !showCode {
                 Text("Kod kopyalandı").transition(reduce ? .identity : .move(edge: .bottom).combined(with: .opacity)).padding().background(.regularMaterial, in: Capsule())

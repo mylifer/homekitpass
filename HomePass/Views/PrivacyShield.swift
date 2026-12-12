@@ -42,8 +42,9 @@ struct PrivacyShield: UIViewRepresentable {
     @Environment(\.scenePhase) var phase
     @AppStorage("lockEnabled") private var enabled = false
 
+    @AppStorage("hideRecording") private var protect = true
     func makeUIView(context: Context) -> Host { Host() }
-    func updateUIView(_ view: Host, context: Context) { view.update(phase, enabled) }
+    func updateUIView(_ view: Host, context: Context) { view.update(phase, enabled, protect) }
     static func dismantleUIView(_ view: Host, coordinator: ()) { view.removeShield() }
 
     final class Host: UIView {
@@ -54,12 +55,21 @@ struct PrivacyShield: UIViewRepresentable {
         private var generation = 0
         private var interactive = false
 
+        private var wasCaptured = false
+        private var protect = true
+        @objc private func captureChanged() { render() }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window != nil { render() }
+            NotificationCenter.default.removeObserver(self, name: UIScreen.capturedDidChangeNotification, object: nil)
+            if window != nil {
+                NotificationCenter.default.addObserver(self, selector: #selector(captureChanged), name: UIScreen.capturedDidChangeNotification, object: nil)
+                render()
+            }
         }
 
-        func update(_ phase: ScenePhase, _ enabled: Bool) {
+        func update(_ phase: ScenePhase, _ enabled: Bool, _ protect: Bool) {
+            self.protect = protect
             let enteredBackground = self.phase != .background && phase == .background
             self.phase = phase
             if !enabled { locked = false }
@@ -81,20 +91,27 @@ struct PrivacyShield: UIViewRepresentable {
 
         private func render() {
             guard let scene = window?.windowScene else { return }
-            guard locked || phase != .active else { removeShield(); return }
-            if shield != nil && interactive == locked { return }
+            let captured = protect && scene.screen.isCaptured
+            guard locked || captured || phase != .active else { removeShield(); return }
+            let needsInteraction = locked || captured
+            if shield != nil && interactive == needsInteraction && captured == wasCaptured { return }
             removeShield()
             let cover = UIWindow(windowScene: scene)
             cover.windowLevel = .alert + 1
             let token = generation
+            wasCaptured = captured
+            if captured {
+                cover.rootViewController = UIHostingController(rootView: ContentUnavailableView("Ekran paylaşımı açık", systemImage: "eye.slash", description: Text("Devam etmek için ekran kaydını veya yansıtmayı durdur.")))
+            } else {
             cover.rootViewController = UIHostingController(rootView: LockScreen(locked: locked) { [weak self] in
                 guard let self, self.generation == token, self.phase != .background else { return }
                 self.locked = false
                 self.render()
             })
-            interactive = locked
+            }
+            interactive = needsInteraction
             shield = cover
-            if locked { cover.makeKeyAndVisible() }
+            if needsInteraction { cover.makeKeyAndVisible() }
             else { cover.isHidden = false }
         }
     }

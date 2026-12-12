@@ -13,6 +13,9 @@ struct AccessoryDraft {
     var model = ""
     var homeAccessoryID: UUID?
     var homeName: String?
+    var online: Bool?
+    var checkedAt: Date?
+    var batteryLevel: Int?
     var firmware: String?
     var serialNumber = ""
     var attachment: Data?
@@ -35,6 +38,9 @@ struct AccessoryDraft {
         serialNumber = accessory.effectiveSerial
         homeAccessoryID = accessory.homeAccessoryID
         homeName = accessory.homeName
+        online = accessory.online
+        checkedAt = accessory.checkedAt
+        batteryLevel = accessory.batteryLevel
         firmware = accessory.firmware
         attachment = accessory.attachment
         room = accessory.room
@@ -129,6 +135,9 @@ struct AccessoryDraft {
         accessory.serialNumber = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.homeAccessoryID = homeAccessoryID
         accessory.homeName = homeName
+        accessory.online = homeAccessoryID == nil ? nil : online
+        accessory.checkedAt = homeAccessoryID == nil ? nil : checkedAt
+        accessory.batteryLevel = homeAccessoryID == nil ? nil : batteryLevel
         accessory.firmware = firmware
         accessory.attachment = attachment
         accessory.room = room.trimmingCharacters(in: .whitespacesAndNewlines)

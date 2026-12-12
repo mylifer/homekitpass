@@ -12,12 +12,16 @@ struct HomeDevice: Identifiable {
     let firmware: String
     let category: AccessoryCategory
     let reachable: Bool
+    var battery: Int? = nil
 }
 
 extension AccessoryDraft {
     mutating func link(_ device: HomeDevice, refresh: Bool = false) {
         homeAccessoryID = device.id
         homeName = device.home
+        online = device.reachable
+        checkedAt = .now
+        batteryLevel = device.battery
         firmware = device.firmware
         if trimmedName.isEmpty || name == category.displayName || refresh { name = device.name }
         if room.isEmpty || refresh { room = device.room }

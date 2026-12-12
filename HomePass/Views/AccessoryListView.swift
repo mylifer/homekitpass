@@ -5,9 +5,11 @@ struct AccessoryListView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var accessories: [Accessory]
 
+    @Namespace private var space
+    @AppStorage("grid") private var grid = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var searchText = ""
     @State private var addMode: AddAccessoryFlow.Mode?
-    @State private var showSettings = false
 
     @State private var showHome = false
     @State private var filter = LibraryFilter.all
@@ -24,7 +26,7 @@ struct AccessoryListView: View {
             case .linked: a.homeAccessoryID != nil
             case .homeKit: a.ecosystem == .homeKit && !a.setupCode.isEmpty
             case .matter: a.ecosystem == .matter && !a.setupCode.isEmpty
-            case .photos: a.attachment != nil
+            case .photos: a.devicePhoto != nil || a.attachment != nil
             }
         }
     }
@@ -36,8 +38,8 @@ struct AccessoryListView: View {
         let digits = SetupCodeFormatter.digits(query)
         return matching.filter { a in
             if !digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits) { return true }
-            return [a.homeName ?? "", a.name, a.productName ?? "", a.room, a.manufacturer, a.model, a.effectiveSerial, a.setupCode, a.notes, a.category.displayName]
-                .contains { $0.localizedStandardContains(query) }
+            let fields: [String] = [a.homeName ?? "", a.name, a.productName ?? "", a.room, a.manufacturer, a.model, a.effectiveSerial, a.setupCode, a.network ?? "", a.bridge ?? "", a.storeName ?? "", a.macAddress ?? "", a.ipAddress ?? "", a.lifeStage ?? "", a.notes, a.category.displayName]
+            return fields.contains { $0.localizedStandardContains(query) }
         }
     }
 
@@ -62,14 +64,12 @@ struct AccessoryListView: View {
             }
             .navigationTitle("Aksesuarlar")
             .navigationDestination(for: Accessory.self) { accessory in
-                AccessoryDetailView(accessory: accessory)
+                AccessoryDetailView(accessory: accessory).zoom(accessory.uuid, in: space, enabled: !reduce)
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Label("Ayarlar", systemImage: "gearshape")
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(grid ? "Liste" : "Kartlar", systemImage: grid ? "list.bullet" : "square.grid.2x2") {
+                        withAnimation(reduce ? nil : .snappy) { grid.toggle() }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -87,9 +87,7 @@ struct AccessoryListView: View {
             .sheet(item: $addMode) { mode in
                 AddAccessoryFlow(mode: mode)
             }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
+
         }
     }
 
@@ -130,13 +128,35 @@ struct AccessoryListView: View {
             }
             ForEach(sections, id: \.room) { section in
                 Section(section.room.isEmpty ? "Oda atanmamış" : section.room) {
+                    if grid {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 12)], spacing: 12) {
+                            ForEach(section.items) { item in
+                                NavigationLink(value: item) {
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        HStack {
+                                            ProductImage(item: item, size: 54)
+                                            Spacer()
+                                            if item.isFavorite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+                                        }
+                                        Text(item.displayName).font(.headline).lineLimit(2, reservesSpace: true)
+                                        Text(item.setupCode.isEmpty ? "Kod eksik" : item.ecosystem.displayName)
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }.padding(16).vaultGlass()
+                                }.buttonStyle(.plain).origin(item.uuid, in: space, enabled: !reduce)
+                            }
+                        }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                            .transition(reduce ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
+                    } else {
                     ForEach(section.items) { row(for: $0) }
                         .onDelete { offsets in
                             if let index = offsets.first { pendingDelete = section.items[index] }
                         }
+                    }
                 }
             }
         }
+        .animation(reduce ? nil : .snappy(duration: 0.28), value: filter)
+        .sensoryFeedback(.selection, trigger: filter)
         .listSectionSpacing(18)
         .textCase(nil)
         .searchable(text: $searchText, prompt: "Ad, oda, kod…")
@@ -147,6 +167,7 @@ struct AccessoryListView: View {
         NavigationLink(value: accessory) {
             AccessoryRow(accessory: accessory)
         }
+        .origin(accessory.uuid, in: space, enabled: !reduce)
         .swipeActions(edge: .leading) {
             Button {
                 accessory.isFavorite.toggle()
@@ -212,7 +233,7 @@ struct AccessoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CategoryIcon(category: accessory.category)
+            ProductImage(item: accessory)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     Text(accessory.displayName)

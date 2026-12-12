@@ -4,6 +4,8 @@ import UserNotifications
 
 struct VaultTabs: View {
     @State private var tab = 0
+    @AppStorage("openScanner") private var openScanner = false
+    @State private var shortcut = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Accessory> { $0.archivedAt != nil }) private var removed: [Accessory]
@@ -18,6 +20,13 @@ struct VaultTabs: View {
             SettingsView(embedded: true).tabItem { Label("Ayarlar", systemImage: "gearshape.fill") }.tag(3)
         }
         .sensoryFeedback(.selection, trigger: tab)
+        .onChange(of: openScanner, initial: true) { _, scan in
+            guard scan else { return }
+            openScanner = false
+            tab = 2
+            shortcut = true
+        }
+        .sheet(isPresented: $shortcut) { AddAccessoryFlow(mode: .scan) }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
                 for item in removed where (item.deletionDate ?? .distantFuture) <= Date() {

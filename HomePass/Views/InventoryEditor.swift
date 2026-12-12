@@ -189,7 +189,7 @@ struct InventoryEditor: View {
         if !note.isEmpty { draft.log = Date.now.formatted(date: .abbreviated, time: .omitted) + " · " + note + "\n" + draft.log }
         draft.apply(to: item)
         do { try context.save(); dismiss() }
-        catch { context.rollback(); error = "Kaydedilemedi." }
+        catch { context.rollback(); self.error = "Kaydedilemedi." }
     }
 }
 
@@ -240,7 +240,7 @@ struct InventoryPanel: View {
         }
     }
 
-    @ViewBuilder private func line(_ title: String, _ value: String?) {
+    @ViewBuilder private func line(_ title: String, _ value: String?) -> some View {
         if let value, !value.isEmpty { LabeledContent(title, value: value) }
     }
 }
