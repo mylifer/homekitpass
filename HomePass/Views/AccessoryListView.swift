@@ -19,7 +19,7 @@ struct AccessoryListView: View {
             switch self {
             case .all: true
             case .missing: a.setupCode.isEmpty
-            case .noSerial: SerialReader.key(a.serialNumber).isEmpty
+            case .noSerial: a.effectiveSerial.isEmpty
             case .favorites: a.isFavorite
             case .linked: a.homeAccessoryID != nil
             case .homeKit: a.ecosystem == .homeKit && !a.setupCode.isEmpty
@@ -36,7 +36,7 @@ struct AccessoryListView: View {
         let digits = SetupCodeFormatter.digits(query)
         return matching.filter { a in
             if !digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits) { return true }
-            return [a.homeName ?? "", a.name, a.productName ?? "", a.room, a.manufacturer, a.model, a.serialNumber ?? "", a.setupCode, a.notes, a.category.displayName]
+            return [a.homeName ?? "", a.name, a.productName ?? "", a.room, a.manufacturer, a.model, a.effectiveSerial, a.setupCode, a.notes, a.category.displayName]
                 .contains { $0.localizedStandardContains(query) }
         }
     }

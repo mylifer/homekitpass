@@ -288,7 +288,7 @@ struct AccessoryFormView: View {
         var warnings: [String] = []
         let serial = SerialReader.key(draft.serialNumber)
         if !serial.isEmpty, let match = allAccessories.first(where: {
-            $0.uuid != editing?.uuid && SerialReader.key($0.serialNumber) == serial
+            $0.uuid != editing?.uuid && SerialReader.key($0.effectiveSerial) == serial
         }) {
             warnings.append("Aynı seri numarası · " + match.displayName)
         }

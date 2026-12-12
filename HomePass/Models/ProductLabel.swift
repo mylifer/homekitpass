@@ -118,7 +118,13 @@ enum SerialReader {
         for raw in barcodes {
             let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let upper = text.uppercased()
-            guard !upper.hasPrefix("MT:"), !upper.hasPrefix("X-HM:"), !text.contains("://") else { continue }
+            if upper.hasPrefix("MT:") {
+                if let serial = MatterSetupPayload(payload: text)?.serialNumber, !serial.isEmpty {
+                    results.append(serial)
+                }
+                continue
+            }
+            guard !upper.hasPrefix("X-HM:"), !text.contains("://") else { continue }
             let marked = tagged(text)
             if !marked.isEmpty { results += marked; continue }
             guard text.range(of: #"^[A-Za-z0-9][A-Za-z0-9._/-]{2,63}$"#, options: .regularExpression) != nil,

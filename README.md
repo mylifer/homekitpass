@@ -78,7 +78,7 @@ Proje Xcode 16'nın klasör senkronizasyonunu kullanır; `HomePass/` klasörüne
 
 Matter QR kodlarındaki ve 21 haneli geçerli manuel kodlardaki VID/PID çifti, [CSA Distributed Compliance Ledger](https://on.dcl.csa-iot.org/) kayıtlarının uygulamaya dahil edilen kopyasında aranır. Tarama sırasında bir sunucuya veri gönderilmez. Üretici için vendorName, ürün adı için productName, model için varsa partNumber kullanılır. Ürün adını ve diğer alanları kaydetmeden önce düzeltebilirsiniz. Önceki kayıtlar için düzenleme ekranındaki katalog satırına dokunarak boş alanları tamamlayabilirsiniz.
 
-HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Seri numarası yalnızca bunu ayrıca içeren desteklenen Matter QR kodlarından alınır. Şifresiz JSON aktarımında fotoğraflar ve kodlar açık olarak saklanır. Parolalı yedek önerilir.
+HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Matter QR kodunda isteğe bağlı seri numarası varsa okunur. **Düzenle → Seri numarasını tara** ile S/N yazısını veya barkodu kameradan, fotoğraftan ya da kayıtlı ekten okuyun. Etiketteki seri numarasıyla karşılaştırıp seçin ve kaydedin. İşlem cihazda gerçekleşir. Kurulum koduyla karışabilen 8, 11 ve 21 haneli etiketsiz sayılar için S/N yazısını da gösterin. **Seri numarası eksik** filtresiyle kalan kayıtları bulun. Şifresiz JSON aktarımında fotoğraflar ve kodlar açık olarak saklanır. Parolalı yedek önerilir.
 
 Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` çalıştırın. macOS üzerinde `bash Scripts/check-products.sh` ile örnek taramaları ve eski yedeklerin uyumluluğunu doğrulayın.
 

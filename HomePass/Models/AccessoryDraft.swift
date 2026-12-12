@@ -32,7 +32,7 @@ struct AccessoryDraft {
         productName = accessory.productName ?? ""
         manufacturer = accessory.manufacturer
         model = accessory.model
-        serialNumber = accessory.serialNumber ?? ""
+        serialNumber = accessory.effectiveSerial
         homeAccessoryID = accessory.homeAccessoryID
         homeName = accessory.homeName
         firmware = accessory.firmware
@@ -40,9 +40,6 @@ struct AccessoryDraft {
         room = accessory.room
         notes = accessory.notes
         isFavorite = accessory.isFavorite
-        if serialNumber.isEmpty, ecosystem == .matter, let raw = resolvedPayload {
-            serialNumber = MatterSetupPayload(payload: raw)?.serialNumber ?? ""
-        }
     }
 
     init(scan: ScanResult) {
@@ -138,5 +135,15 @@ struct AccessoryDraft {
         accessory.notes = notes
         accessory.isFavorite = isFavorite
         accessory.updatedAt = Date()
+    }
+}
+
+extension Accessory {
+    var effectiveSerial: String {
+        if let serialNumber, !SerialReader.key(serialNumber).isEmpty { return serialNumber }
+        guard ecosystem == .matter, let setupPayload, let payload = MatterSetupPayload(payload: setupPayload),
+              SetupCodeFormatter.digits(payload.manualPairingCode) == SetupCodeFormatter.digits(setupCode)
+        else { return "" }
+        return payload.serialNumber ?? ""
     }
 }

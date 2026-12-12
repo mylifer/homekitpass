@@ -117,3 +117,7 @@ precondition(AccessoryDraft(accessory: archived).serialNumber == "A012")
 archived.serialNumber = "Manual"
 precondition(AccessoryDraft(accessory: archived).serialNumber == "Manual")
 print("Serial capture and recovery OK")
+precondition(SerialReader.candidates(lines: [], barcodes: [samples[0].0, samples[1].0]) == ["A012", "4660"])
+archived.serialNumber = nil
+archived.setupCode = ""
+precondition(archived.effectiveSerial.isEmpty)
