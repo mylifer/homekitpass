@@ -18,6 +18,7 @@ struct BackupFile: Codable {
         var setupID: String?
         var ecosystem: String
         var category: Int
+        var productName: String?
         var manufacturer: String
         var model: String
         var homeAccessoryID: UUID?
@@ -59,7 +60,7 @@ enum BackupService {
                     uuid: a.uuid, name: a.name, setupCode: a.setupCode,
                     setupPayload: a.setupPayload, setupID: a.setupID,
                     ecosystem: a.ecosystemRaw, category: a.categoryRaw,
-                    manufacturer: a.manufacturer, model: a.model,
+                    productName: a.productName, manufacturer: a.manufacturer, model: a.model,
                     homeAccessoryID: a.homeAccessoryID,
                     homeName: a.homeName, firmware: a.firmware, serialNumber: a.serialNumber, attachment: a.attachment, room: a.room,
                     notes: a.notes, isFavorite: a.isFavorite,
@@ -112,6 +113,7 @@ enum BackupService {
         accessory.setupID = record.setupID
         accessory.ecosystemRaw = record.ecosystem
         accessory.categoryRaw = record.category
+        accessory.productName = record.productName
         accessory.manufacturer = record.manufacturer
         accessory.model = record.model
         accessory.serialNumber = record.serialNumber

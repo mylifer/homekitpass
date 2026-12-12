@@ -8,6 +8,7 @@ struct AccessoryDraft {
     var setupID = ""
     var ecosystem: Ecosystem = .homeKit
     var category: AccessoryCategory = .unknown
+    var productName = ""
     var manufacturer = ""
     var model = ""
     var homeAccessoryID: UUID?
@@ -28,6 +29,7 @@ struct AccessoryDraft {
         setupID = accessory.setupID ?? ""
         ecosystem = accessory.ecosystem
         category = accessory.category
+        productName = accessory.productName ?? ""
         manufacturer = accessory.manufacturer
         model = accessory.model
         serialNumber = accessory.serialNumber ?? ""
@@ -60,7 +62,8 @@ struct AccessoryDraft {
             ecosystem = .matter
             setupCode = code
         }
-        if category != .unknown {
+        if let id = matterIdentity, let catalog = MatterCatalog.shared { fillProduct(id, from: catalog) }
+        if name.isEmpty && category != .unknown {
             name = category.displayName
         }
     }
@@ -74,7 +77,8 @@ struct AccessoryDraft {
         let (vendor, product) = catalog.lookup(id)
         if manufacturer.isEmpty { manufacturer = vendor }
         guard let product else { return }
-        if trimmedName.isEmpty { name = product.name }
+        if productName.isEmpty { productName = product.name }
+        if trimmedName.isEmpty || name == category.displayName { name = product.name }
         if model.isEmpty { model = product.model }
         if category == .unknown { category = product.category }
     }
@@ -119,6 +123,7 @@ struct AccessoryDraft {
         accessory.setupID = ecosystem == .homeKit && !id.isEmpty ? id : nil
         accessory.ecosystem = ecosystem
         accessory.category = category
+        accessory.productName = productName.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.manufacturer = manufacturer.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         accessory.serialNumber = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)

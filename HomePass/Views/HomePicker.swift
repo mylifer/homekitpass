@@ -176,6 +176,7 @@ struct HomePicker: View {
             item.room = draft.room
             item.firmware = draft.firmware
             item.model = draft.model
+            item.productName = draft.productName
             item.manufacturer = draft.manufacturer
             item.updatedAt = Date()
         }

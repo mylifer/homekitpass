@@ -59,3 +59,41 @@ struct MatterCatalog: Decodable {
         (vendors[String(id.vendor)] ?? "", models["\(id.vendor)-\(id.product)"])
     }
 }
+
+extension MatterCatalog {
+    struct Entry: Hashable {
+        let name: String
+        let vendor: String
+        let model: String
+        let category: AccessoryCategory
+    }
+
+    // A model number can occur under multiple brands. Never guess between conflicting entries.
+    private static let index: [String: Set<Entry>] = {
+        guard let catalog = shared else { return [:] }
+        var entries: [String: Set<Entry>] = [:]
+        for (key, item) in catalog.models where !item.model.isEmpty {
+            let vendor = catalog.vendors[String(key.prefix { $0 != "-" })] ?? ""
+            let entry = Entry(name: item.name, vendor: vendor, model: item.model, category: item.category)
+            entries[item.model.uppercased(), default: []].insert(entry)
+        }
+        // Additional HomeKit-only model from the supplied product reference.
+        entries["L930", default: []].insert(Entry(name: "Tapo Smart Light Strip, Multicolor",
+            vendor: "Big Field Global PTE. Ltd.", model: "L930", category: .lightbulb))
+        return entries
+    }()
+
+    func identify(model: String, vendor: String) -> Entry? {
+        let key = model.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard key.count >= 4, key.contains(where: \.isNumber), key.contains(where: \.isLetter),
+              let candidates = Self.index[key] else { return nil }
+        let brand = vendor.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = candidates.filter { item in
+            brand.isEmpty || item.vendor.caseInsensitiveCompare(brand) == .orderedSame ||
+                item.name.lowercased().hasPrefix(brand.lowercased() + " ")
+        }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    static let entries = index.values.flatMap { $0 }.sorted { $0.name < $1.name }
+}

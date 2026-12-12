@@ -17,6 +17,7 @@ final class Accessory {
     var setupID: String?
     var ecosystemRaw: String = Ecosystem.homeKit.rawValue
     var categoryRaw: Int = AccessoryCategory.unknown.rawValue
+    var productName: String?
     var manufacturer: String = ""
     var model: String = ""
     var homeAccessoryID: UUID?

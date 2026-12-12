@@ -22,8 +22,10 @@ extension AccessoryDraft {
         if trimmedName.isEmpty || name == category.displayName || refresh { name = device.name }
         if room.isEmpty || refresh { room = device.room }
         if manufacturer.isEmpty || (refresh && !device.manufacturer.isEmpty) { manufacturer = device.manufacturer }
+        if refresh && !device.model.isEmpty && device.model != model { productName = "" }
         if model.isEmpty || (refresh && !device.model.isEmpty) { model = device.model }
         if serialNumber.isEmpty || (refresh && !device.serial.isEmpty) { serialNumber = device.serial }
+        completeFromModel()
         // The category is encoded in HomeKit QR data. Never change it when linking.
         if category == .unknown && setupPayload == nil { category = device.category }
     }

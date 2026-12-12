@@ -37,6 +37,10 @@ struct AccessoryDetailView: View {
                 .padding(.vertical, 18)
 
                 card {
+                    if let product = accessory.productName, !product.isEmpty, product != accessory.displayName {
+                        field("Ürün adı", product)
+                        Divider()
+                    }
                     let stacked = textSize.isAccessibilitySize
                     let layout = stacked ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
                     layout {

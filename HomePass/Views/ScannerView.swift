@@ -5,7 +5,7 @@ import VisionKit
 
 /// Kamerayla HomeKit / Matter QR kodunu veya etiketteki kurulum kodunu tarar.
 struct ScannerView: View {
-    let onResult: (ScanResult) -> Void
+    let onResult: (LabelScan) -> Void
     let onManualEntry: () -> Void
 
     private enum CameraState {
@@ -18,6 +18,7 @@ struct ScannerView: View {
     @State private var cameraState: CameraState = .checking
     @State private var photoItem: PhotosPickerItem?
     @State private var isReadingPhoto = false
+    @State private var numeric: LabelScan?
     @State private var photoError: String?
 
     var body: some View {
@@ -28,7 +29,8 @@ struct ScannerView: View {
             case .checking:
                 ProgressView().tint(.white)
             case .ready:
-                DataScannerRepresentable { result in
+                DataScannerRepresentable(numeric: $numeric) { result in
+                    guard !isReadingPhoto else { return }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     onResult(result)
                 }
@@ -64,7 +66,12 @@ struct ScannerView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
-            Text("QR kodunu veya eşleştirme numarasını kameraya göster")
+            if let numeric {
+                Button("Yalnızca sayısal kodu kullan") { onResult(numeric) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isReadingPhoto)
+            }
+            Text("Ürün bilgileri için QR kodunu ve model yazısını birlikte göster")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             HStack(spacing: 12) {
@@ -125,7 +132,7 @@ struct ScannerView: View {
             photoError = "Fotoğraf açılamadı."
             return
         }
-        if let result = await ImageCodeReader.read(from: image) {
+        if let result = await ImageCodeReader.read(from: image).scan {
             onResult(result)
         } else {
             photoError = "Bu fotoğrafta HomeKit veya Matter kodu bulunamadı. Kodu elle girebilirsiniz."
@@ -135,7 +142,8 @@ struct ScannerView: View {
 
 /// VisionKit `DataScannerViewController` için SwiftUI sarmalayıcısı.
 private struct DataScannerRepresentable: UIViewControllerRepresentable {
-    let onResult: (ScanResult) -> Void
+    @Binding var numeric: LabelScan?
+    let onResult: (LabelScan) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
@@ -158,64 +166,78 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
     }
 
     static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
+        coordinator.pending?.cancel()
         scanner.stopScanning()
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onResult: onResult)
+        Coordinator(numeric: $numeric, onResult: onResult)
     }
 
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
-        let onResult: (ScanResult) -> Void
+        let onResult: (LabelScan) -> Void
         private(set) var delivered = false
 
-        init(onResult: @escaping (ScanResult) -> Void) {
+        let numeric: Binding<LabelScan?>
+        var pending: Task<Void, Never>?
+        private var currentQR: ScanResult?
+        private var lines: [String] = []
+
+        init(numeric: Binding<LabelScan?>, onResult: @escaping (LabelScan) -> Void) {
+            self.numeric = numeric
             self.onResult = onResult
         }
 
-        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-            handle(allItems, scanner: dataScanner)
+        func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
+            handle(allItems, scanner: scanner)
         }
 
-        func dataScanner(_ dataScanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-            handle(allItems, scanner: dataScanner)
+        func dataScanner(_ scanner: DataScannerViewController, didUpdate items: [RecognizedItem], allItems: [RecognizedItem]) {
+            handle(allItems, scanner: scanner)
         }
 
-        func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: RecognizedItem) {
-            handle([item], scanner: dataScanner)
+        func dataScanner(_ scanner: DataScannerViewController, didRemove items: [RecognizedItem], allItems: [RecognizedItem]) {
+            handle(allItems, scanner: scanner)
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, didTapOn item: RecognizedItem) {
+            if case .barcode(let barcode) = item, let raw = barcode.payloadStringValue,
+               let code = SetupCodeParser.parse(raw) { deliver(code, scanner: scanner) }
         }
 
         private func handle(_ items: [RecognizedItem], scanner: DataScannerViewController) {
             guard !delivered else { return }
-
-            var textResult: ScanResult?
-            for item in items {
-                switch item {
-                case .barcode(let barcode):
-                    // QR kod, kurulum kimliğini de içerdiği için her zaman tercih edilir.
-                    if let string = barcode.payloadStringValue,
-                       let result = SetupCodeParser.parse(string), result.isFullPayload {
-                        deliver(result, scanner: scanner)
-                        return
-                    }
-                case .text(let text):
-                    if textResult == nil {
-                        textResult = SetupCodeParser.parse(text.transcript)
-                    }
-                @unknown default:
-                    break
-                }
+            lines = items.compactMap {
+                if case .text(let text) = $0 { return text.transcript }
+                return nil
             }
-            if let textResult {
-                deliver(textResult, scanner: scanner)
+            let codes = items.compactMap { item -> ScanResult? in
+                guard case .barcode(let barcode) = item, let raw = barcode.payloadStringValue else { return nil }
+                return SetupCodeParser.parse(raw)
+            }
+            let qr = codes.first(where: \.isFullPayload)
+            let fallback = codes.first ?? ProductLabel.pairingCode(in: lines)
+            numeric.wrappedValue = qr == nil ? fallback.map { LabelScan($0, lines: lines) } : nil
+            // VisionKit often reports the printed PIN before resolving the QR.
+            // Never close on OCR alone. Allow a brief window for nearby label fields.
+            guard currentQR != qr else { return }
+            currentQR = qr
+            pending?.cancel()
+            guard let qr else { return }
+            pending = Task { [weak self, weak scanner] in
+                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+                guard let scanner else { return }
+                self?.deliver(qr, scanner: scanner)
             }
         }
 
         private func deliver(_ result: ScanResult, scanner: DataScannerViewController) {
+            guard !delivered else { return }
             delivered = true
+            pending?.cancel()
             scanner.stopScanning()
-            onResult(result)
+            onResult(LabelScan(result, lines: lines))
         }
     }
 }

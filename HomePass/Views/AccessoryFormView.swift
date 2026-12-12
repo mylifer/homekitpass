@@ -12,6 +12,7 @@ struct AccessoryFormView: View {
     @State private var suggested = AccessoryDraft()
     @State private var loading = false
     @State private var error: String?
+    @State private var searching = false
     @State private var pickingHome = false
     @State private var scanning = false
     @State private var duplicateName: String?
@@ -49,9 +50,7 @@ struct AccessoryFormView: View {
                         draft.firmware = nil
                     }
                 }
-                if let id = draft.matterIdentity {
-                    productInfo(id)
-                }
+
                 HStack {
                     TextField("Oda", text: $draft.room)
                     if !existingRooms.isEmpty {
@@ -71,6 +70,8 @@ struct AccessoryFormView: View {
                     }
                 }
             }
+
+            productFields
 
             Section {
                 Button("Etiketi tara veya fotoğraftan seç", systemImage: "qrcode.viewfinder") { scanning = true }
@@ -113,15 +114,6 @@ struct AccessoryFormView: View {
                 draft.setupCode = SetupCodeFormatter.format(draft.setupCode, for: newValue)
             }
 
-            Section("Cihaz") {
-                TextField("Üretici", text: $draft.manufacturer)
-                TextField("Model", text: $draft.model)
-                TextField("Seri numarası", text: $draft.serialNumber)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                Toggle("Favori", isOn: $draft.isFavorite)
-            }
-
             Section("Notlar") {
                 TextField("Not ekle…", text: $draft.notes, axis: .vertical)
                     .lineLimit(3...8)
@@ -150,8 +142,23 @@ struct AccessoryFormView: View {
                         if !Task.isCancelled { error = "Fotoğraf okunamadı." }
                         return
                     }
-                    if !Task.isCancelled { draft.attachment = jpeg }
+                    let info = await ImageCodeReader.read(from: preview)
+                    if !Task.isCancelled {
+                        draft.attachment = jpeg
+                        draft.fillLabel(info.label)
+                    }
                 }
+            }
+        }
+        .sheet(isPresented: $searching) {
+            ProductSearch { item in
+                if draft.name.isEmpty || draft.name == draft.category.displayName || draft.name == draft.productName {
+                    draft.name = item.name
+                }
+                draft.productName = item.name
+                if !item.model.isEmpty { draft.model = item.model }
+                if !item.vendor.isEmpty { draft.manufacturer = item.vendor }
+                if draft.category == .unknown && draft.setupPayload == nil { draft.category = item.category }
             }
         }
         .sheet(isPresented: $pickingHome) {
@@ -162,7 +169,7 @@ struct AccessoryFormView: View {
         .sheet(isPresented: $scanning) {
             NavigationStack {
                 ScannerView { scan in
-                    draft.attach(scan)
+                    draft.attachLabel(scan)
                     scanning = false
                 } onManualEntry: { scanning = false }
                 .toolbar { Button("Vazgeç") { scanning = false } }
@@ -175,7 +182,8 @@ struct AccessoryFormView: View {
         } message: { Text("Aynı kodu kullanan cihaz · " + (duplicateName ?? "")) }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: draft.matterIdentity, initial: true) { _, id in
-            guard editing == nil, let catalog = MatterCatalog.shared else { return }
+            guard let catalog = MatterCatalog.shared else { return }
+            if draft.productName == suggested.productName { draft.productName = "" }
             if draft.name == suggested.name { draft.name = "" }
             if draft.manufacturer == suggested.manufacturer { draft.manufacturer = "" }
             if draft.model == suggested.model { draft.model = "" }
@@ -184,6 +192,7 @@ struct AccessoryFormView: View {
             if let id {
                 let before = draft
                 draft.fillProduct(id, from: catalog)
+                if before.productName.isEmpty { suggested.productName = draft.productName }
                 if before.name.isEmpty { suggested.name = draft.name }
                 if before.manufacturer.isEmpty { suggested.manufacturer = draft.manufacturer }
                 if before.model.isEmpty { suggested.model = draft.model }
@@ -222,28 +231,39 @@ struct AccessoryFormView: View {
         }
     }
 
-    @ViewBuilder
-    private func productInfo(_ id: MatterIdentity) -> some View {
-        if let catalog = MatterCatalog.shared {
-            let (vendor, product) = catalog.lookup(id)
-            if product != nil || !vendor.isEmpty {
-                Button {
-                    draft.fillProduct(id, from: catalog)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label(product?.name ?? vendor, systemImage: "wand.and.stars")
-                            .font(.subheadline.weight(.medium))
-                        Text("Matter kataloğu · Boş alanları doldur")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }.buttonStyle(.plain)
-            } else {
-                Text("Katalogda bulunamadı · VID \(id.vendor) · PID \(id.product)").font(.footnote)
+    private var productFields: some View {
+        Section {
+            TextField("Ürün adı", text: $draft.productName, axis: .vertical)
+            TextField("Üretici", text: $draft.manufacturer)
+            TextField("Model", text: $draft.model)
+                .autocorrectionDisabled()
+                .onSubmit { draft.completeFromModel() }
+            TextField("Seri numarası", text: $draft.serialNumber)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Button("Katalogdan ürün seç", systemImage: "magnifyingglass") { searching = true }
+            Toggle("Favori", isOn: $draft.isFavorite)
+        } header: {
+            Text("Ürün bilgileri")
+        } footer: {
+            if let id = draft.matterIdentity {
+                if let product = MatterCatalog.shared?.lookup(id).1 {
+                    Text("Matter · " + product.name + (product.model.isEmpty ? " · Katalogda model numarası yok." : " · " + product.model))
+                } else {
+                    Text("Ürün katalogda yok · VID \(id.vendor) · PID \(id.product). Modeli etiketten seçebilirsin.")
+                }
+            } else if draft.model.isEmpty || draft.manufacturer.isEmpty {
+                if draft.ecosystem == .homeKit {
+                    Text("HomeKit kodu ürün adını ve modeli içermez. Apple Ev ile eşleştir veya Ekler’den model yazan etiket fotoğrafını seç.")
+                } else {
+                    Text("Ürün eşleştirmesi için MT: ile başlayan Matter QR kodunu tara. 11 haneli sayı ürün kimliğini içermez.")
+                }
             }
         }
     }
 
     private func save() {
+        draft.completeFromModel()
         if let id = draft.homeAccessoryID, allAccessories.contains(where: { $0.homeAccessoryID == id && $0.uuid != editing?.uuid }) {
             error = "Bu Apple Ev cihazı zaten kayıtlı."
             return
