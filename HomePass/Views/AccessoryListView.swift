@@ -8,6 +8,7 @@ struct AccessoryListView: View {
     @Namespace private var space
     @AppStorage("grid") private var grid = false
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var path: [Accessory] = []
     @State private var searchText = ""
     @State private var addMode: AddAccessoryFlow.Mode?
 
@@ -54,7 +55,7 @@ struct AccessoryListView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if accessories.isEmpty {
                     emptyState
@@ -62,7 +63,7 @@ struct AccessoryListView: View {
                     list
                 }
             }
-            .navigationTitle("Aksesuarlar")
+            .navigationTitle("Cihazlar")
             .navigationDestination(for: Accessory.self) { accessory in
                 AccessoryDetailView(accessory: accessory).zoom(accessory.uuid, in: space, enabled: !reduce)
             }
@@ -131,7 +132,7 @@ struct AccessoryListView: View {
                     if grid {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 12)], spacing: 12) {
                             ForEach(section.items) { item in
-                                NavigationLink(value: item) {
+                                Button { path.append(item) } label: {
                                     VStack(alignment: .leading, spacing: 10) {
                                         HStack {
                                             ProductImage(item: item, size: 54)
@@ -140,11 +141,11 @@ struct AccessoryListView: View {
                                         }
                                         Text(item.displayName).font(.headline).lineLimit(2, reservesSpace: true)
                                         Text(item.setupCode.isEmpty ? "Kod eksik" : item.ecosystem.displayName)
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.caption.weight(.medium)).foregroundStyle(item.setupCode.isEmpty ? Color.orange : Color.secondary)
                                     }.padding(16).vaultGlass()
                                 }.buttonStyle(.plain).origin(item.uuid, in: space, enabled: !reduce)
                             }
-                        }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                        }.padding(.vertical, 4).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                             .transition(reduce ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
                     } else {
                         ForEach(section.items) { row(for: $0) }

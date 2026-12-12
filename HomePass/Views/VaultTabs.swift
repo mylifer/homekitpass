@@ -210,7 +210,7 @@ private struct Overview: View {
                         }.buttonStyle(.plain).origin(item.uuid, in: space, enabled: favorite && !reduce)
                     }
                 }.padding(.vertical, 4)
-            }.transition(reduce ? .identity : .opacity.combined(with: .move(edge: .leading)))
+            }.scrollClipDisabled().transition(reduce ? .identity : .opacity.combined(with: .move(edge: .leading)))
         }
     }
 }

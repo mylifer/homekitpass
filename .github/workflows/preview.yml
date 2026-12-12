@@ -15,7 +15,7 @@ jobs:
         run: |
           xcodebuild -quiet -scheme HomePass -project HomePass.xcodeproj -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath /tmp/preview CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY' build
       - name: Start simulator
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           set -eu
           id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,group in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in group if "iPhone" in d["name"]))')
@@ -36,7 +36,7 @@ jobs:
             sleep 12
             xcrun simctl io "$id" screenshot screenshots/"$number".png
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: simulator
