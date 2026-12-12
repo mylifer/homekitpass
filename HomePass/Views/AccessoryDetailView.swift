@@ -102,7 +102,7 @@ struct AccessoryDetailView: View {
                 }
 
                 card { InventoryPanel(item: accessory) }
-                    .scrollTransition(.interactive, axis: .vertical) { view, phase in
+                    .scrollTransition(.interactive, axis: .vertical) { [reduce] view, phase in
                         view.opacity(reduce || phase.isIdentity ? 1 : 0.75)
                             .scaleEffect(reduce || phase.isIdentity ? 1 : 0.98)
                     }

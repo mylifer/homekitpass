@@ -3,7 +3,7 @@
 HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine iPhone'da saklayan, **sunucusuz ve ücretsiz** bir iOS uygulaması.
 
 - Supabase, Firebase vb. hiçbir arka uç yok; tüm veriler cihazda (SwiftData).
-- İsteğe bağlı iCloud (CloudKit) senkronizasyonu hazır, tek bayrakla açılır.
+- CloudKit eşitlemesi varsayılan olarak kapalıdır. Açmak için Apple yetkilendirmesi, kapsayıcı ve imza profili gerekir.
 - JSON yedeği iCloud Drive veya Google Drive'a Dosyalar uygulaması üzerinden kaydedilir.
 
 ## Özellikler
@@ -15,9 +15,19 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 - Oda bazlı gruplama, favoriler, arama, not alanı, tek dokunuşla kopyalama.
 - JSON yedekleme / geri yükleme (birleştirerek; aynı kayıtta daha yeni olan korunur).
 
+## Envanter ve gizlilik
+
+- Ana Sayfa kodu eksik cihazları, çakışan seri numaralarını, yaklaşan bakım ve garantileri gösterir. Apple Ev’den gelen erişim durumu ve pil, son içe aktarma veya yenileme sırasındaki bilgilerdir.
+- Cihazlar sekmesinde kart ve liste arasında geçiş yapın. Detay → Envanter → Düzenle ile ürün ve fatura fotoğrafı ekleyin. Fiş toplamının ürün bedeliyle eşleştiğini kontrol edin. Harcamalar para birimi bazında ayrı tutulur.
+- Tara sekmesi en fazla 20 fotoğrafı sırayla işler. Her fotoğrafta tek etiket kullanın. Aynı model önerilerini doğrulamadan kaydetmeyin.
+- Ayarlar → Son Silinenler bölümünde 30 gün içinde geri yükleme yapılabilir. Süresi dolan kayıtlar uygulama etkinleştiğinde temizlenir. Önceki dışa aktarımlar değişmez.
+- PDF raporunda kurulum kodu alanı ve ekler bulunmaz. Cihaz adları ve oda bilgileri paylaşılacağı için dosyayı göndermeden önce kontrol edin.
+- Ayarlar → Otomatik parolalı yedek isteğe bağlıdır. Bu özellik için belirlenen parola yalnızca cihazın Anahtar Zinciri’nde tutulur. Seçilen klasöre, değişiklik olduğunda uygulama açıkken günde bir ayrı şifreli dosya yazılır. Dosyaları saklama süresini siz yönetirsiniz. Geri yükleme için parolayı ayrıca saklayın.
+- iOS 26’da cam yüzeyler, iOS 18 ve üstünde yakınlaşma geçişleri kullanılır. Hareketi Azalt özel animasyonları sınırlar.
+
 ## Gereksinimler
 
-- Mac + Xcode 16 veya üstü
+- Mac + Xcode 26 veya üstü
 - iOS 17+ iPhone (canlı tarama için A12 Bionic veya daha yeni)
 - Ücretsiz Apple ID yeterli
 
@@ -35,7 +45,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 
 ## Yedekleme (ücretsiz)
 
-Uygulamada **Ayarlar → Parolalı yedek oluştur** seçeneğini kullanın. En az 10 karakterlik parolayı güvenli bir yere kaydedin. Parolayı uygulama saklamaz ve sıfırlayamaz. Açılan Dosyalar penceresinden:
+Uygulamada **Ayarlar → Parolalı yedek oluştur** seçeneğini kullanın. En az 10 karakterlik parolayı güvenli bir yere kaydedin. Elle dışa aktarım parolası saklanmaz ve sıfırlanamaz. Açılan Dosyalar penceresinden:
 
 - **iCloud Drive** → otomatik olarak Apple hesabınıza yüklenir.
 - **Google Drive** → iPhone'da Google Drive uygulaması yüklüyse Dosyalar'da konum olarak görünür (Dosyalar > ••• > Düzenle ile etkinleştirin).
