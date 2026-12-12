@@ -14,11 +14,12 @@ struct AccessoryListView: View {
     @State private var pendingDelete: Accessory?
 
     private enum LibraryFilter: String, CaseIterable {
-        case all = "Tümü", missing = "Kodu eksik", favorites = "Favoriler", linked = "Apple Ev", homeKit = "HomeKit", matter = "Matter", photos = "Fotoğraflı"
+        case all = "Tümü", missing = "Kodu eksik", noSerial = "Seri numarası eksik", favorites = "Favoriler", linked = "Apple Ev", homeKit = "HomeKit", matter = "Matter", photos = "Fotoğraflı"
         func includes(_ a: Accessory) -> Bool {
             switch self {
             case .all: true
             case .missing: a.setupCode.isEmpty
+            case .noSerial: SerialReader.key(a.serialNumber).isEmpty
             case .favorites: a.isFavorite
             case .linked: a.homeAccessoryID != nil
             case .homeKit: a.ecosystem == .homeKit && !a.setupCode.isEmpty

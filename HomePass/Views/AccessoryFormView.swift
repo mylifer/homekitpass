@@ -15,7 +15,8 @@ struct AccessoryFormView: View {
     @State private var searching = false
     @State private var pickingHome = false
     @State private var scanning = false
-    @State private var duplicateName: String?
+    @State private var scanningSerial = false
+    @State private var duplicateWarning: String?
     private let editing: Accessory?
 
     init(draft: AccessoryDraft, editing: Accessory?) {
@@ -150,6 +151,17 @@ struct AccessoryFormView: View {
                 }
             }
         }
+        .sheet(isPresented: $scanningSerial) {
+            NavigationStack {
+                ScannerView(attachment: draft.attachment) { value in
+                    draft.serialNumber = value
+                    scanningSerial = false
+                }
+                .navigationTitle("Seri numarasını tara")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Vazgeç") { scanningSerial = false } }
+            }
+        }
         .sheet(isPresented: $searching) {
             ProductSearch { item in
                 if draft.name.isEmpty || draft.name == draft.category.displayName || draft.name == draft.productName {
@@ -175,11 +187,11 @@ struct AccessoryFormView: View {
                 .toolbar { Button("Vazgeç") { scanning = false } }
             }
         }
-        .confirmationDialog("Bu kod zaten kayıtlı", isPresented: Binding(
-            get: { duplicateName != nil }, set: { if !$0 { duplicateName = nil } }
+        .confirmationDialog("Benzer bir kayıt var", isPresented: Binding(
+            get: { duplicateWarning != nil }, set: { if !$0 { duplicateWarning = nil } }
         ), titleVisibility: .visible) {
             Button("Yine de kaydet", action: commit)
-        } message: { Text("Aynı kodu kullanan cihaz · " + (duplicateName ?? "")) }
+        } message: { Text(duplicateWarning ?? "") }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: draft.matterIdentity, initial: true) { _, id in
             guard let catalog = MatterCatalog.shared else { return }
@@ -241,6 +253,11 @@ struct AccessoryFormView: View {
             TextField("Seri numarası", text: $draft.serialNumber)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+            Button("Seri numarasını tara", systemImage: "barcode.viewfinder") { scanningSerial = true }
+            if draft.homeAccessoryID != nil && draft.serialNumber.isEmpty {
+                Text("Apple Ev seri numarasını paylaşmıyor. Cihazın üzerindeki S/N etiketini tarayabilirsin.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Button("Katalogdan ürün seç", systemImage: "magnifyingglass") { searching = true }
             Toggle("Favori", isOn: $draft.isFavorite)
         } header: {
@@ -268,8 +285,18 @@ struct AccessoryFormView: View {
             error = "Bu Apple Ev cihazı zaten kayıtlı."
             return
         }
+        var warnings: [String] = []
+        let serial = SerialReader.key(draft.serialNumber)
+        if !serial.isEmpty, let match = allAccessories.first(where: {
+            $0.uuid != editing?.uuid && SerialReader.key($0.serialNumber) == serial
+        }) {
+            warnings.append("Aynı seri numarası · " + match.displayName)
+        }
         if let match = draft.duplicate(in: allAccessories, excluding: editing?.uuid) {
-            duplicateName = match.displayName
+            warnings.append("Aynı kurulum kodu · " + match.displayName)
+        }
+        if !warnings.isEmpty {
+            duplicateWarning = warnings.joined(separator: "\n")
             return
         }
         commit()

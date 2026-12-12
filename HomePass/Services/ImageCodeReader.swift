@@ -4,6 +4,24 @@ import Vision
 
 /// Fotoğraf arşivinden seçilen görsellerde QR kodu veya kurulum kodu metni arar.
 enum ImageCodeReader {
+    static let serialTypes: [VNBarcodeSymbology] = [.code128, .code39, .code93, .dataMatrix, .qr]
+
+    static func serials(from image: UIImage) async -> [String] {
+        guard let cg = image.cgImage else { return [] }
+        let orientation = CGImagePropertyOrientation(image.imageOrientation)
+        return await Task.detached(priority: .userInitiated) {
+            let codes = VNDetectBarcodesRequest()
+            codes.symbologies = serialTypes
+            let text = VNRecognizeTextRequest()
+            text.recognitionLevel = .accurate
+            text.usesLanguageCorrection = false
+            try? VNImageRequestHandler(cgImage: cg, orientation: orientation).perform([codes, text])
+            return SerialReader.candidates(
+                lines: (text.results ?? []).compactMap { $0.topCandidates(1).first?.string },
+                barcodes: (codes.results ?? []).compactMap { $0.payloadStringValue })
+        }.value
+    }
+
     static func read(from image: UIImage) async -> (scan: LabelScan?, label: ProductLabel) {
         guard let cgImage = image.cgImage else { return (nil, ProductLabel()) }
         let orientation = CGImagePropertyOrientation(image.imageOrientation)

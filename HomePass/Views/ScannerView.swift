@@ -5,8 +5,27 @@ import VisionKit
 
 /// Kamerayla HomeKit / Matter QR kodunu veya etiketteki kurulum kodunu tarar.
 struct ScannerView: View {
-    let onResult: (LabelScan) -> Void
+    let onResult: ((LabelScan) -> Void)?
     let onManualEntry: () -> Void
+    let onSerial: ((String) -> Void)?
+    let attachment: Data?
+
+    init(onResult: @escaping (LabelScan) -> Void, onManualEntry: @escaping () -> Void) {
+        self.onResult = onResult
+        self.onManualEntry = onManualEntry
+        onSerial = nil
+        attachment = nil
+    }
+
+    init(attachment: Data?, onSerial: @escaping (String) -> Void) {
+        self.attachment = attachment
+        self.onSerial = onSerial
+        onResult = nil
+        onManualEntry = {}
+    }
+
+    @State private var liveSerials: [String] = []
+    @State private var choices: [String] = []
 
     private enum CameraState {
         case checking
@@ -29,12 +48,12 @@ struct ScannerView: View {
             case .checking:
                 ProgressView().tint(.white)
             case .ready:
-                if isReadingPhoto {
+                if isReadingPhoto || !choices.isEmpty {
                     ProgressView().tint(.white)
                 } else {
-                    DataScannerRepresentable(numeric: $numeric) { result in
+                    DataScannerRepresentable(numeric: $numeric, serialMode: onSerial != nil, serials: $liveSerials) { result in
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        onResult(result)
+                        onResult?(result)
                     }
                     .ignoresSafeArea()
                 }
@@ -57,7 +76,15 @@ struct ScannerView: View {
             guard let item else { return }
             Task { await readPhoto(item) }
         }
-        .alert("Kod bulunamadı", isPresented: Binding(
+        .confirmationDialog("Etiketteki S/N ile karşılaştırıp seç", isPresented: Binding(
+            get: { !choices.isEmpty }, set: { if !$0 { choices = [] } }
+        ), titleVisibility: .visible) {
+            ForEach(choices, id: \.self) { value in
+                Button(value) { onSerial?(value) }
+            }
+            Button("Vazgeç", role: .cancel) {}
+        }
+        .alert(onSerial == nil ? "Kod bulunamadı" : "Seri numarası okunamadı", isPresented: Binding(
             get: { photoError != nil },
             set: { if !$0 { photoError = nil } }
         )) {
@@ -69,12 +96,21 @@ struct ScannerView: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
+            if onSerial != nil {
+                Button("Okunanları incele (\(liveSerials.count))", systemImage: "barcode.viewfinder") {
+                    choices = liveSerials
+                    liveSerials = []
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(liveSerials.isEmpty || isReadingPhoto)
+            }
             if let numeric {
-                Button("Yalnızca sayısal kodu kullan") { onResult(numeric) }
+                Button("Yalnızca sayısal kodu kullan") { onResult?(numeric) }
                     .buttonStyle(.borderedProminent)
                     .disabled(isReadingPhoto)
             }
-            Text("Ürün bilgileri için QR kodunu ve model yazısını birlikte göster")
+            Text(onSerial == nil ? "Ürün bilgileri için QR kodunu ve model yazısını birlikte göster" :
+                 "S/N yazısını veya yanındaki barkodu göster. Seçtiğin değer yalnızca seri numarası alanına aktarılır.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             HStack(spacing: 12) {
@@ -83,11 +119,20 @@ struct ScannerView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .disabled(isReadingPhoto)
-                Button {
-                    onManualEntry()
-                } label: {
-                    Label("Elle gir", systemImage: "keyboard")
-                        .frame(maxWidth: .infinity)
+                if onSerial == nil {
+                    Button("Elle gir", systemImage: "keyboard", action: onManualEntry)
+                } else if let attachment {
+                    Button("Ekten oku", systemImage: "paperclip") {
+                        Task {
+                            isReadingPhoto = true
+                            defer { isReadingPhoto = false }
+                            guard let image = UIImage(data: attachment) else {
+                                photoError = "Ek açılamadı."
+                                return
+                            }
+                            await readSerials(image)
+                        }
+                    }.disabled(isReadingPhoto)
                 }
             }
             .buttonStyle(.bordered)
@@ -124,6 +169,13 @@ struct ScannerView: View {
     }
 
     @MainActor
+    private func readSerials(_ image: UIImage) async {
+        liveSerials = []
+        choices = await ImageCodeReader.serials(from: image)
+        if choices.isEmpty { photoError = "S/N yazısını ve barkodu yakından çek veya seri numarasını elle gir." }
+    }
+
+    @MainActor
     private func readPhoto(_ item: PhotosPickerItem) async {
         isReadingPhoto = true
         defer {
@@ -135,8 +187,10 @@ struct ScannerView: View {
             photoError = "Fotoğraf açılamadı."
             return
         }
-        if let result = await ImageCodeReader.read(from: image).scan {
-            onResult(result)
+        if onSerial != nil {
+            await readSerials(image)
+        } else if let result = await ImageCodeReader.read(from: image).scan {
+            onResult?(result)
         } else {
             photoError = "Bu fotoğrafta HomeKit veya Matter kodu bulunamadı. Kodu elle girebilirsiniz."
         }
@@ -146,11 +200,13 @@ struct ScannerView: View {
 /// VisionKit `DataScannerViewController` için SwiftUI sarmalayıcısı.
 private struct DataScannerRepresentable: UIViewControllerRepresentable {
     @Binding var numeric: LabelScan?
+    let serialMode: Bool
+    @Binding var serials: [String]
     let onResult: (LabelScan) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: [.qr]), .text()],
+            recognizedDataTypes: [.barcode(symbologies: serialMode ? ImageCodeReader.serialTypes : [.qr]), .text()],
             qualityLevel: .accurate,
             recognizesMultipleItems: true,
             isHighFrameRateTrackingEnabled: false,
@@ -174,7 +230,7 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(numeric: $numeric, onResult: onResult)
+        Coordinator(numeric: $numeric, serials: serialMode ? $serials : nil, onResult: onResult)
     }
 
     @MainActor
@@ -187,8 +243,11 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
         private var currentQR: ScanResult?
         private var lines: [String] = []
 
-        init(numeric: Binding<LabelScan?>, onResult: @escaping (LabelScan) -> Void) {
+        let serials: Binding<[String]>?
+
+        init(numeric: Binding<LabelScan?>, serials: Binding<[String]>?, onResult: @escaping (LabelScan) -> Void) {
             self.numeric = numeric
+            self.serials = serials
             self.onResult = onResult
         }
 
@@ -205,6 +264,7 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
         }
 
         func dataScanner(_ scanner: DataScannerViewController, didTapOn item: RecognizedItem) {
+            guard serials == nil else { return }
             if case .barcode(let barcode) = item, let raw = barcode.payloadStringValue,
                let code = SetupCodeParser.parse(raw) { deliver(code, scanner: scanner) }
         }
@@ -214,6 +274,15 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
             lines = items.compactMap {
                 if case .text(let text) = $0 { return text.transcript }
                 return nil
+            }
+            if let serials {
+                let raw = items.compactMap { item -> String? in
+                    guard case .barcode(let barcode) = item else { return nil }
+                    return barcode.payloadStringValue
+                }
+                let found = SerialReader.candidates(lines: lines, barcodes: raw)
+                if found != serials.wrappedValue { serials.wrappedValue = found }
+                return
             }
             let codes = items.compactMap { item -> ScanResult? in
                 guard case .barcode(let barcode) = item, let raw = barcode.payloadStringValue else { return nil }

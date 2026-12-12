@@ -40,6 +40,9 @@ struct AccessoryDraft {
         room = accessory.room
         notes = accessory.notes
         isFavorite = accessory.isFavorite
+        if serialNumber.isEmpty, ecosystem == .matter, let raw = resolvedPayload {
+            serialNumber = MatterSetupPayload(payload: raw)?.serialNumber ?? ""
+        }
     }
 
     init(scan: ScanResult) {

@@ -10,6 +10,7 @@ struct AccessoryDetailView: View {
     @State private var isEditing = false
     @State private var confirmDelete = false
     @State private var copied = false
+    @State private var copiedSerial = false
     @State private var showCode = false
     @State private var showPhoto = false
     @Environment(\.dynamicTypeSize) private var textSize
@@ -56,7 +57,27 @@ struct AccessoryDetailView: View {
                         field("Model", details.model)
                     }.fixedSize(horizontal: false, vertical: true)
                     Divider()
-                    field("Seri numarası", accessory.serialNumber ?? "")
+                    if details.serialNumber.isEmpty {
+                        Button("Seri numarası ekle", systemImage: "barcode.viewfinder") { isEditing = true }
+                    } else {
+                        HStack {
+                            field("Seri numarası", details.serialNumber)
+                            Spacer()
+                            Button {
+                                CodeClipboard.copy(details.serialNumber)
+                                copiedSerial = true
+                            } label: {
+                                Image(systemName: copiedSerial ? "checkmark" : "doc.on.doc")
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel(copiedSerial ? "Kopyalandı" : "Seri numarasını kopyala")
+                            .task(id: copiedSerial) {
+                                guard copiedSerial else { return }
+                                try? await Task.sleep(for: .seconds(2))
+                                copiedSerial = false
+                            }
+                        }
+                    }
                     if details.model.isEmpty || details.manufacturer.isEmpty {
                         Button("Ürün bilgilerini tamamla", systemImage: "wand.and.stars") { isEditing = true }
                     }
