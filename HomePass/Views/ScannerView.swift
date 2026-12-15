@@ -76,7 +76,7 @@ struct ScannerView: View {
             guard let item else { return }
             Task { await readPhoto(item) }
         }
-        .confirmationDialog("Etiketteki S/N ile karşılaştırıp seç", isPresented: Binding(
+        .confirmationDialog("Seri numarasını doğrula ve seç", isPresented: Binding(
             get: { !choices.isEmpty }, set: { if !$0 { choices = [] } }
         ), titleVisibility: .visible) {
             ForEach(choices, id: \.self) { value in
@@ -110,7 +110,7 @@ struct ScannerView: View {
                     .disabled(isReadingPhoto)
             }
             Text(onSerial == nil ? "QR kodunu, modeli ve S/N etiketini birlikte göster" :
-                 "S/N yazısını veya yanındaki barkodu göster. Seçtiğin değer yalnızca seri numarası alanına aktarılır.")
+                 "S/N etiketini göster veya Fotoğraftan ile Apple Ev’deki seri numarası satırının ekran görüntüsünü seç.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
             HStack(spacing: 12) {

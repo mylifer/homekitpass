@@ -200,6 +200,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HomePass-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HomePass;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "HomeKit ve Matter kurulum kodlarını taramak için kamera kullanılır.";
@@ -237,6 +238,7 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HomePass-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = HomePass;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "HomeKit ve Matter kurulum kodlarını taramak için kamera kullanılır.";

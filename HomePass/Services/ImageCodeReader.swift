@@ -16,8 +16,12 @@ enum ImageCodeReader {
             text.recognitionLevel = .accurate
             text.usesLanguageCorrection = false
             try? VNImageRequestHandler(cgImage: cg, orientation: orientation).perform([codes, text])
+            let rows = (text.results ?? []).compactMap { observation -> (String, CGRect)? in
+                guard let value = observation.topCandidates(1).first?.string else { return nil }
+                return (value, observation.boundingBox)
+            }
             return SerialReader.candidates(
-                lines: (text.results ?? []).compactMap { $0.topCandidates(1).first?.string },
+                lines: rows.map { $0.0 } + SerialReader.screenRows(rows).map { "S/N: " + $0 },
                 barcodes: (codes.results ?? []).compactMap { $0.payloadStringValue })
         }.value
     }

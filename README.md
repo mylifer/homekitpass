@@ -110,3 +110,9 @@ Parolalı JSON yedekleri sürüm 1 biçiminde, rastgele 16 bayt tuz, PBKDF2-HMAC
 Kamerada QR algılandığında uygulama ürün bilgilerini ve etiketteki yazıları birlikte değerlendirmeye çalışır. Sadece rakam algılanırsa sayısal kodu kullanmak için onay verin. Model ve üretici için etiketin yazılı kısmını da gösterin. Eski kayıtların detayında mevcut QR veya modelden belirlenebilen bilgiler gösterilir. Değişiklikleri kalıcı yapmak için Düzenle → Kaydet yolunu izleyin.
 
 Ürün adı cihazın evdeki adından ayrı tutulur. Kamera veya fotoğraf okumasında “Model:”, “Manufacturer:”, “S/N:” gibi alanlar aranır. Etiket ve katalog sonuçlarını kaydetmeden kontrol edin. Belirsiz modellerde katalogdan elle seçim yapabilirsiniz. Katalog CSA kayıtlarına ek olarak örnek Tapo L930 etiketinin model eşleşmesini içerir.
+
+### HomeKit cihazını yerel ağda bulma
+
+HomeKit QR taramasından sonra formda **HomeKit QR ile yerel ağda ara** seçeneğini açabilirsiniz. Bu tercih sonraki taramalar için saklanır. Uygulama altı saniye boyunca Bonjour üzerinden _hap._tcp duyurularını dinler. Kurulum kimliği ve duyurulan cihaz kimliğinden hesaplanan SHA-512 özetinin ilk dört baytı duyurudaki sh ile karşılaştırılır. Kurulum kodu gönderilmez. Kısa özet yalnızca bir ipucudur. Tek eşleşmede modeli ve varsa üreticinin ek seri alanını doğrulayarak boş alanları doldurun. Standart duyuruda seri numarası yoktur. Ağ kimliği seri numarası olarak kullanılmaz. Matter veya köprü arkasındaki alt cihazlar için bu yöntem kullanılmaz.
+
+Alternatif olarak **Düzenle → Seri numarası tara veya ekran görüntüsü seç → Fotoğraftan** yolundan Apple Ev ya da üretici uygulamasında seri numarası açıkça görünen bir ekran görüntüsünü seçin. Önerilen değeri doğrulayın. Bu işlem görüntüyü kayda eklemez.

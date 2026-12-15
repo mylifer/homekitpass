@@ -34,7 +34,8 @@ jobs:
         run: |
           bash Scripts/check-products.sh
           app=$(find ~/Library/Developer/Xcode/DerivedData -path "*/Debug-iphonesimulator/HomePass.app" -print -quit)
-          for key in NSHomeKitUsageDescription NSFaceIDUsageDescription; do
+          for key in NSHomeKitUsageDescription NSFaceIDUsageDescription NSLocalNetworkUsageDescription; do
             plutil -extract "$key" raw "$app/Info.plist" >/dev/null
           done
+          plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep -Fx _hap._tcp
           find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/HomePass.app/MatterCatalog.json' | grep 'MatterCatalog.json'

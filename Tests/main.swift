@@ -223,3 +223,21 @@ homeSerialDraft.serialNumber = "manual"
 homeSerialDraft.link(homeDevice, refresh: true)
 precondition(homeSerialDraft.serialNumber == "manual")
 print("Home and label serial tests OK")
+
+let discoveryTXT = ["id":"12:34:56:78:90:ab", "sh":"FXUl3Q==", "md":"L930"]
+let ad = HomeAdvertisement(setupID: "ABCD", fields: discoveryTXT)
+precondition(ad?.model == "L930" && ad?.serial == "")
+precondition(HomeAdvertisement(setupID: "ABCE", fields: discoveryTXT) == nil)
+var extendedTXT = discoveryTXT
+extendedTXT["sn"] = "1234567890AB"
+precondition(HomeAdvertisement(setupID: "ABCD", fields: extendedTXT)?.serial == "")
+extendedTXT["sn"] = "00123-AB"
+precondition(HomeAdvertisement(setupID: "ABCD", fields: extendedTXT)?.serial == "00123-AB")
+extendedTXT["serial"] = "DIFFERENT"
+precondition(HomeAdvertisement(setupID: "ABCD", fields: extendedTXT)?.serial == "")
+let labelBox = CGRect(x: 0, y: 20, width: 100, height: 15)
+let valueBox = CGRect(x: 150, y: 21, width: 80, height: 16)
+precondition(SerialReader.screenRows([("Seri Numarası", labelBox), ("8C86DD7255E9", valueBox)]) == ["8C86DD7255E9"])
+precondition(SerialReader.screenRows([("Serial Number", labelBox), ("OTHER", valueBox.offsetBy(dx: 0, dy: 20))]).isEmpty)
+precondition(SerialReader.screenRows([("MAC", labelBox), ("123456", valueBox)]).isEmpty)
+print("HomeKit setup hash and settings screenshot checks OK")

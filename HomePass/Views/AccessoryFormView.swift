@@ -76,6 +76,9 @@ struct AccessoryFormView: View {
             }
 
             productFields
+            if draft.ecosystem == .homeKit, HomeKitSetupPayload.isValidSetupID(draft.setupID) {
+                HomeDiscoveryView(setupID: draft.setupID, draft: $draft).id(draft.setupID)
+            }
 
             Section {
                 Button("Etiketi tara veya fotoğraftan seç", systemImage: "qrcode.viewfinder") { scanning = true }
@@ -264,7 +267,7 @@ struct AccessoryFormView: View {
             TextField("Seri numarası", text: $draft.serialNumber)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
-            Button("Seri numarasını tara", systemImage: "barcode.viewfinder") { scanningSerial = true }
+            Button("Seri numarası tara veya ekran görüntüsü seç", systemImage: "barcode.viewfinder") { scanningSerial = true }
             if draft.homeAccessoryID != nil && draft.serialNumber.isEmpty {
                 Text("Apple Ev’den seri numarası alınamazsa cihazın üzerindeki S/N etiketini tara.")
                     .font(.footnote).foregroundStyle(.secondary)

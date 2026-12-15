@@ -163,3 +163,23 @@ enum SerialReader {
         (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     }
 }
+
+extension SerialReader {
+    // Vision can split a settings row into two observations. Only pair boxes
+    // on the same row, and only suggest results for explicit user review.
+    static func screenRows(_ rows: [(String, CGRect)]) -> [String] {
+        var values = [String]()
+        for (label, box) in rows {
+            let title = label.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ":：")))
+            guard title.range(of: #"(?i)^(?:serial number|serial no\.?|seri numarası|seri numarasi|seri no\.?|s/n|sn)$"#, options: .regularExpression) != nil else { continue }
+            let right = rows.filter { _, candidate in
+                candidate.minX > box.maxX && abs(candidate.midY - box.midY) < min(box.height, candidate.height) * 0.55
+            }
+            if right.count == 1, let value = right.first?.0,
+               value.range(of: #"^[A-Za-z0-9][A-Za-z0-9._/-]{2,63}$"#, options: .regularExpression) != nil {
+                values += tagged("S/N: " + value)
+            }
+        }
+        return values
+    }
+}
