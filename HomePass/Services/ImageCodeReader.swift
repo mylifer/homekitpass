@@ -32,16 +32,21 @@ enum ImageCodeReader {
 
     private static func read(cgImage: CGImage, orientation: CGImagePropertyOrientation) -> (LabelScan?, ProductLabel) {
         let barcodeRequest = VNDetectBarcodesRequest()
-        barcodeRequest.symbologies = [.qr]
+        barcodeRequest.symbologies = serialTypes
         let textRequest = VNRecognizeTextRequest()
         textRequest.recognitionLevel = .accurate
         textRequest.usesLanguageCorrection = false
         let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation)
         try? handler.perform([barcodeRequest, textRequest])
         let lines = (textRequest.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-        let qr = (barcodeRequest.results ?? []).compactMap { $0.payloadStringValue }.compactMap(SetupCodeParser.parse)
+        let codes = barcodeRequest.results ?? []
+        let raw = codes.compactMap { $0.payloadStringValue }
+        let qr = codes.filter { $0.symbology == .qr }.compactMap { $0.payloadStringValue }
+            .filter { SerialReader.tagged($0).isEmpty }.compactMap(SetupCodeParser.parse)
+        let full = qr.filter(\.isFullPayload)
+        if let first = full.first, full.contains(where: { $0 != first }) { return (nil, ProductLabel()) }
         let result = qr.first(where: \.isFullPayload) ?? qr.first ?? ProductLabel.pairingCode(in: lines)
-        return (result.map { LabelScan($0, lines: lines) }, ProductLabel(lines: lines))
+        return (result.map { LabelScan($0, lines: lines, barcodes: raw) }, ProductLabel(lines: lines, barcodes: raw))
     }
 }
 

@@ -9,7 +9,8 @@ struct ProductLabel: Equatable {
 
     init() {}
 
-    init(lines: [String]) {
+    init(lines: [String], barcodes: [String] = []) {
+        let lines = lines + SerialReader.serialLines(barcodes)
         let found = SerialReader.candidates(lines: lines, barcodes: [])
         if found.count == 1 { serial = found[0] }
         for line in lines.flatMap({ $0.components(separatedBy: .newlines) }) {
@@ -40,9 +41,9 @@ struct LabelScan {
     let code: ScanResult
     let label: ProductLabel
 
-    init(_ code: ScanResult, lines: [String]) {
+    init(_ code: ScanResult, lines: [String], barcodes: [String] = []) {
         self.code = code
-        label = ProductLabel(lines: lines)
+        label = ProductLabel(lines: lines, barcodes: barcodes)
     }
 }
 
@@ -100,8 +101,29 @@ extension ProductLabel {
 /// Only tagged text is eligible for automatic import. Bare barcode values
 /// are offered in the dedicated scanner for the user to verify.
 enum SerialReader {
+    static func homeValue(_ raw: Any?) -> String {
+        guard let text = raw as? String else { return "" }
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...64).contains(value.count), value.rangeOfCharacter(from: .controlCharacters) == nil,
+              !["UNKNOWN", "NONE", "N/A", "NULL", "-", "NOT AVAILABLE"].contains(value.uppercased()),
+              !value.allSatisfy({ $0 == "0" }) else { return "" }
+        return value
+    }
+
+    // A second barcode is evidence only with an explicit serial tag or GS1 AI (21).
+    static func serialLines(_ barcodes: [String]) -> [String] {
+        barcodes.compactMap { raw in
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.contains("://"), !text.uppercased().hasPrefix("MT:") else { return nil }
+            if let match = text.range(of: #"^(?:\(01\)[0-9]{14})?\(21\)[A-Za-z0-9._/-]{3,20}$"#, options: .regularExpression) {
+                return "S/N: " + String(text[match].split(separator: ")").last!)
+            }
+            return tagged(text).isEmpty ? nil : text
+        }
+    }
+
     private static let tag = try! NSRegularExpression(
-        pattern: #"(?:^|[\s,;])(?:s\s*/\s*n|sn|serial(?:\s+(?:number|no\.?))?|seri\s+(?:no\.?|numarası))\s*(?:[:：=#]\s*|\s+)([A-Z0-9][A-Z0-9._/-]{2,63})(?=$|[\s,;])"#,
+        pattern: #"(?:^|[\s,;])(?:s\s*/\s*n|sn|serial(?:\s*(?:number|no\.?))?|seri\s+(?:no\.?|numarası))\s*(?:[:：=#]\s*|\s+)([A-Z0-9][A-Z0-9._/-]{2,63})(?=$|[\s,;])"#,
         options: .caseInsensitive)
 
     static func tagged(_ line: String) -> [String] {

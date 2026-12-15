@@ -13,6 +13,7 @@ struct AccessoryFormView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var searching = false
+    @StateObject private var linkedHome = HomeLibrary()
     @State private var pickingHome = false
     @State private var scanning = false
     @State private var scanningSerial = false
@@ -175,6 +176,14 @@ struct AccessoryFormView: View {
                 if draft.category == .unknown && draft.setupPayload == nil { draft.category = item.category }
             }
         }
+        .task(id: draft.homeAccessoryID) {
+            if draft.homeAccessoryID != nil && draft.serialNumber.isEmpty { linkedHome.start() }
+        }
+        .onReceive(linkedHome.$devices) { devices in
+            guard draft.serialNumber.isEmpty, let id = draft.homeAccessoryID,
+                  let device = devices.first(where: { $0.id == id }), !device.serial.isEmpty else { return }
+            draft.serialNumber = device.serial
+        }
         .sheet(isPresented: $pickingHome) {
             HomePicker(current: draft.homeAccessoryID) { device in
                 draft.link(device)
@@ -257,7 +266,7 @@ struct AccessoryFormView: View {
                 .textInputAutocapitalization(.never)
             Button("Seri numarasını tara", systemImage: "barcode.viewfinder") { scanningSerial = true }
             if draft.homeAccessoryID != nil && draft.serialNumber.isEmpty {
-                Text("Apple Ev seri numarasını paylaşmıyor. Cihazın üzerindeki S/N etiketini tarayabilirsin.")
+                Text("Apple Ev’den seri numarası alınamazsa cihazın üzerindeki S/N etiketini tara.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Button("Katalogdan ürün seç", systemImage: "magnifyingglass") { searching = true }

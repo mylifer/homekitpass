@@ -20,6 +20,32 @@ final class HomeLibrary: NSObject, ObservableObject, @preconcurrency HMHomeManag
         denied = status.contains(.restricted) || (status.contains(.determined) && !status.contains(.authorized))
     }
 
+    static func serialField(_ device: HMAccessory) -> HMCharacteristic? {
+        device.services.first { $0.serviceType == HMServiceTypeAccessoryInformation }?
+            .characteristics.first { $0.characteristicType == HMCharacteristicTypeSerialNumber }
+    }
+
+    private var pendingReads = Set<UUID>()
+
+    private func serial(for device: HMAccessory) -> String {
+        guard let field = Self.serialField(device) else { return "" }
+        let cached = SerialReader.homeValue(field.value)
+        let id = device.uniqueIdentifier
+        if cached.isEmpty, device.isReachable, field.properties.contains(HMCharacteristicPropertyReadable),
+           pendingReads.insert(id).inserted {
+            field.readValue { [weak self] error in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.pendingReads.remove(id)
+                    guard error == nil, !self.denied,
+                          let index = self.devices.firstIndex(where: { $0.id == id }) else { return }
+                    self.devices[index].serial = SerialReader.homeValue(field.value)
+                }
+            }
+        }
+        return cached
+    }
+
     func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
         denied = manager.authorizationStatus.contains(.restricted) || (manager.authorizationStatus.contains(.determined) && !manager.authorizationStatus.contains(.authorized))
         devices = manager.homes.flatMap { home in
@@ -30,7 +56,7 @@ final class HomeLibrary: NSObject, ObservableObject, @preconcurrency HMHomeManag
                 let percent = (battery?.value as? NSNumber)?.intValue
                 return HomeDevice(id: device.uniqueIdentifier, home: home.name, name: device.name,
                                   room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
-                                  model: device.model ?? "", serial: "", firmware: device.firmwareVersion ?? "",
+                                  model: device.model ?? "", serial: serial(for: device), firmware: device.firmwareVersion ?? "",
                                   category: Self.category(device.category.categoryType), reachable: device.isReachable, battery: percent.flatMap { (0...100).contains($0) ? $0 : nil })
             }
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -72,7 +98,7 @@ struct HomePicker: View {
 
     private var visible: [HomeDevice] {
         library.devices.filter { device in
-            search.isEmpty || [device.home, device.room, device.name, device.model, device.manufacturer]
+            search.isEmpty || [device.home, device.room, device.name, device.model, device.manufacturer, device.serial]
                 .contains { $0.localizedStandardContains(search) }
         }
     }
@@ -158,6 +184,7 @@ struct HomePicker: View {
                     Text(item.name).font(.headline)
                     Text([item.room, item.manufacturer, item.model].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
+                    if !item.serial.isEmpty { Text("S/N · " + item.serial).font(.caption) }
                     if let battery = item.battery { Text("Pil · %\(battery)").font(.caption) }
                     if !item.reachable { Text("Çevrimdışı").font(.caption).foregroundStyle(.secondary) }
                 }
@@ -183,6 +210,7 @@ struct HomePicker: View {
             item.online = draft.online
             item.checkedAt = draft.checkedAt
             item.batteryLevel = draft.batteryLevel
+            if item.effectiveSerial.isEmpty && !device.serial.isEmpty { item.serialNumber = device.serial }
             item.model = draft.model
             item.productName = draft.productName
             item.manufacturer = draft.manufacturer

@@ -209,3 +209,17 @@ func checkMigration() throws {
     print("Build 5 store migration OK")
 }
 try checkMigration()
+
+precondition(SerialReader.homeValue("  001-A ") == "001-A")
+precondition(SerialReader.homeValue("Unknown").isEmpty && SerialReader.homeValue(nil).isEmpty)
+precondition(ProductLabel(lines: [], barcodes: [hk, "SN: 00123456"]).serial == "00123456")
+precondition(ProductLabel(lines: [], barcodes: ["(01)01234567890128(21)TP-004"]).serial == "TP-004")
+precondition(ProductLabel(lines: [], barcodes: ["ABC123", "https://example.com/?SN:123"]).serial.isEmpty)
+precondition(ProductLabel(lines: ["S/N: ABC"], barcodes: ["SN: DEF"]).serial.isEmpty)
+var homeSerialDraft = AccessoryDraft()
+homeSerialDraft.link(homeDevice)
+precondition(homeSerialDraft.serialNumber == "XYZ")
+homeSerialDraft.serialNumber = "manual"
+homeSerialDraft.link(homeDevice, refresh: true)
+precondition(homeSerialDraft.serialNumber == "manual")
+print("Home and label serial tests OK")

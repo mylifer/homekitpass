@@ -95,7 +95,7 @@ Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` 
 ## Apple Ev ile kullanım
 
 - **+ → Apple Ev’den aktar** ile izin verin. Birden fazla ev ve odada arama yapabilirsiniz. Seçilen cihazlar HomePass’e eklenir. Uygulama Apple Ev’e yazmaz. Ev erişimi yalnızca bu özelliği açtığınızda istenir.
-- Mevcut bir kayıtta **Düzenle → Apple Ev ile eşleştir** seçeneği boş bilgileri tamamlar. Apple Ev, eşleştirme kodlarını veya seri numaralarını sağlamaz. **Kodu eksik** filtresinden etiket ekleyin veya **+ → Kod tara** ile cihazı seçin.
+- Mevcut bir kayıtta **Düzenle → Apple Ev ile eşleştir** seçeneği boş bilgileri tamamlar. Apple Ev eşleştirme kodlarını sağlamaz. Seri numarası için yalnızca iOS’un sunduğu aksesuar bilgileri kontrol edilir. Apple iOS 11’den beri bu alanı desteklemiyor. Boş kalırsa QR ile birlikte S/N yazısını veya seri numarası etiketli barkodu gösterin. **Kodu eksik** filtresinden etiket ekleyin veya **+ → Kod tara** ile cihazı seçin.
 - **Bağlı kayıtları güncelle** arama sonucunda görünen bağlı cihazların ad ve oda bilgilerini onayınızla yeniler. Kendi verdiğiniz isimler değişebilir. Kodlar ve notlar korunur. Apple Ev’den silinen cihazların HomePass kayıtları kalır.
 - Cihazda çalıştırmak için Apple Developer hesabındaki ilgili uygulama kimliğinde HomeKit yeteneği ve uygun profil gerekir. Manuel TestFlight iş akışı gerektiğinde yalnızca bu kimlikte HomeKit yeteneğini etkinleştirip yeni profil ister. API yetkisi yetersizse hesap yöneticisi bu yeteneği etkinleştirmelidir. İmzalanan sürümü dahili gruba eklemeden önce Apple’ın şifreleme sorularını kullanılan sürüme göre değerlendirin.
 

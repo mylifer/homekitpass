@@ -109,7 +109,7 @@ struct ScannerView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(isReadingPhoto)
             }
-            Text(onSerial == nil ? "Ürün bilgileri için QR kodunu ve model yazısını birlikte göster" :
+            Text(onSerial == nil ? "QR kodunu, modeli ve S/N etiketini birlikte göster" :
                  "S/N yazısını veya yanındaki barkodu göster. Seçtiğin değer yalnızca seri numarası alanına aktarılır.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
@@ -206,7 +206,7 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: serialMode ? ImageCodeReader.serialTypes : [.qr]), .text()],
+            recognizedDataTypes: [.barcode(symbologies: ImageCodeReader.serialTypes), .text()],
             qualityLevel: .accurate,
             recognizesMultipleItems: true,
             isHighFrameRateTrackingEnabled: false,
@@ -265,7 +265,7 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
 
         func dataScanner(_ scanner: DataScannerViewController, didTapOn item: RecognizedItem) {
             guard serials == nil else { return }
-            if case .barcode(let barcode) = item, let raw = barcode.payloadStringValue,
+            if case .barcode(let barcode) = item, barcode.observation.symbology == .qr, let raw = barcode.payloadStringValue, SerialReader.tagged(raw).isEmpty,
                let code = SetupCodeParser.parse(raw) { deliver(code, scanner: scanner) }
         }
 
@@ -284,9 +284,21 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
                 if found != serials.wrappedValue { serials.wrappedValue = found }
                 return
             }
+            lines += SerialReader.serialLines(items.compactMap {
+                guard case .barcode(let barcode) = $0 else { return nil }
+                return barcode.payloadStringValue
+            })
             let codes = items.compactMap { item -> ScanResult? in
-                guard case .barcode(let barcode) = item, let raw = barcode.payloadStringValue else { return nil }
+                guard case .barcode(let barcode) = item, barcode.observation.symbology == .qr, let raw = barcode.payloadStringValue, SerialReader.tagged(raw).isEmpty else { return nil }
                 return SetupCodeParser.parse(raw)
+            }
+            let full = codes.filter(\.isFullPayload)
+            if let first = full.first, full.contains(where: { $0 != first }) {
+                pending?.cancel()
+                currentQR = nil
+                numeric.wrappedValue = nil
+                lines = []
+                return
             }
             let qr = codes.first(where: \.isFullPayload)
             let fallback = codes.first ?? ProductLabel.pairingCode(in: lines)
@@ -298,7 +310,7 @@ private struct DataScannerRepresentable: UIViewControllerRepresentable {
             pending?.cancel()
             guard let qr else { return }
             pending = Task { [weak self, weak scanner] in
-                do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+                do { try await Task.sleep(for: .milliseconds(850)) } catch { return }
                 guard let scanner else { return }
                 self?.deliver(qr, scanner: scanner)
             }

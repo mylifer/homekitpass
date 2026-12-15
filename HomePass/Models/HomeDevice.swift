@@ -8,7 +8,7 @@ struct HomeDevice: Identifiable {
     let room: String
     let manufacturer: String
     let model: String
-    let serial: String
+    var serial: String
     let firmware: String
     let category: AccessoryCategory
     let reachable: Bool
@@ -28,7 +28,7 @@ extension AccessoryDraft {
         if manufacturer.isEmpty || (refresh && !device.manufacturer.isEmpty) { manufacturer = device.manufacturer }
         if refresh && !device.model.isEmpty && device.model != model { productName = "" }
         if model.isEmpty || (refresh && !device.model.isEmpty) { model = device.model }
-        if serialNumber.isEmpty || (refresh && !device.serial.isEmpty) { serialNumber = device.serial }
+        if serialNumber.isEmpty { serialNumber = device.serial }
         completeFromModel()
         // The category is encoded in HomeKit QR data. Never change it when linking.
         if category == .unknown && setupPayload == nil { category = device.category }
