@@ -2,6 +2,10 @@ name: TestFlight
 on:
   workflow_dispatch:
     inputs:
+      use_intel:
+        description: "Apple Silicon kuyruğu yoğunsa Intel macOS 26 kullan"
+        type: boolean
+        default: false
       build_number:
         description: "Daha önce kullanılmamış, artan derleme numarası"
         required: true
@@ -16,7 +20,7 @@ concurrency: testflight
 jobs:
   upload:
     if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
-    runs-on: macos-26
+    runs-on: ${{ inputs.use_intel && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 40
     environment: testflight
     steps:
