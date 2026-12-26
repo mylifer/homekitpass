@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct HomePassApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     #if PREVIEW_INVENTORY && targetEnvironment(simulator)
     private let container = HomePassApp.preview()
     #else
@@ -69,6 +70,7 @@ extension HomePassApp {
             if n % 3 != 2 { item.serialNumber = "ORNEK\(1000 + n)" }
             if n % 2 == 0 { item.warrantyEnd = Date().addingTimeInterval(n == 12 ? 10 * 86400 : Double(200 + n * 20) * 86400) }
             context.insert(item)
+            if row.name == UserDefaults.standard.string(forKey: "tapReminder") { ReminderTap.shared.device = item.uuid }
         }
     }
 }

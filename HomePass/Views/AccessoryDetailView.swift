@@ -15,6 +15,7 @@ struct AccessoryDetailView: View {
     @State private var addingSerial = false
     @State private var copiedSerial = false
     @State private var showCode = false
+    @State private var revealed = false
     @State private var printConfirm = false
     @State private var showPhoto = false
     @Environment(\.dynamicTypeSize) private var textSize
@@ -28,77 +29,48 @@ struct AccessoryDetailView: View {
     var body: some View {
         let details = resolvedDetails
         ScrollView {
-            VStack(spacing: 30) {
-                VStack(spacing: 8) {
-                    if accessory.devicePhoto != nil { ProductImage(item: accessory, size: 108) }
-                    if accessory.setupCode.isEmpty {
-                        Button("Kod ekle", systemImage: "qrcode.viewfinder") { isEditing = true }
-                            .buttonStyle(.borderedProminent)
-                    } else {
-                        Button { showCode = true } label: {
-                            if mask {
-                                Label("Kodu göster", systemImage: "eye").padding(12).vaultGlass()
-                            } else { PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode) }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(accessory.ecosystem.displayName) kurulum kodunu göster")
-                        .padding(.bottom, 16)
-                    }
-                    Text(accessory.displayName).font(.title3.bold())
-                    Text(accessory.category == .unknown ? accessory.ecosystem.displayName : accessory.category.displayName)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
+            VStack(spacing: 16) {
+                VStack(spacing: 6) {
+                    ProductImage(item: accessory, size: 88).padding(.bottom, 6)
+                    Text(accessory.displayName).font(.title2.bold())
+                    Text([accessory.category == .unknown ? "" : accessory.category.displayName, accessory.room]
+                        .filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
-                .padding(.vertical, 18)
+                .padding(.bottom, 8)
 
+                codeCard
+
+                let facts = [("Ürün adı", details.productName == accessory.displayName ? "" : details.productName),
+                             ("Üretici", details.manufacturer), ("Model", details.model),
+                             ("Apple Ev", accessory.homeName ?? ""), ("Aygıt yazılımı", accessory.firmware ?? "")]
+                    .filter { !$0.1.isEmpty }
                 card {
-                    if !details.productName.isEmpty && details.productName != accessory.displayName {
-                        field("Ürün adı", details.productName)
+                    ForEach(facts, id: \.0) { fact in
+                        field(fact.0, fact.1)
                         Divider()
                     }
-                    let stacked = textSize.isAccessibilitySize
-                    let layout = stacked ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
-                    layout {
-                        field("Üretici", details.manufacturer)
-                        Divider()
-                        field("Model", details.model)
-                    }.fixedSize(horizontal: false, vertical: true)
-                    Divider()
                     if details.serialNumber.isEmpty {
                         Button("Seri numarası ekle", systemImage: "barcode.viewfinder") { addingSerial = true }
                     } else {
-                        HStack {
-                            field("Seri numarası", details.serialNumber)
-                            Spacer()
-                            Button {
-                                CodeClipboard.copy(details.serialNumber)
-                                copiedSerial = true
-                            } label: {
-                                Image(systemName: copiedSerial ? "checkmark" : "doc.on.doc")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityLabel(copiedSerial ? "Kopyalandı" : "Seri numarasını kopyala")
-                            .task(id: copiedSerial) {
-                                guard copiedSerial else { return }
-                                try? await Task.sleep(for: .seconds(2))
-                                copiedSerial = false
-                            }
+                        field("Seri numarası", details.serialNumber)
+                        Button {
+                            CodeClipboard.copy(details.serialNumber)
+                            copiedSerial = true
+                        } label: {
+                            Label(copiedSerial ? "Kopyalandı" : "Seri numarasını kopyala",
+                                  systemImage: copiedSerial ? "checkmark" : "doc.on.doc")
+                        }
+                        .task(id: copiedSerial) {
+                            guard copiedSerial else { return }
+                            try? await Task.sleep(for: .seconds(2))
+                            copiedSerial = false
                         }
                     }
                     if details.model.isEmpty || details.manufacturer.isEmpty {
+                        Divider()
                         Button("Ürün bilgilerini tamamla", systemImage: "wand.and.stars") { isEditing = true }
-                    }
-                    if let home = accessory.homeName {
-                        Divider()
-                        field("Apple Ev", home)
-                    }
-                    if let version = accessory.firmware, !version.isEmpty {
-                        Divider()
-                        field("Aygıt yazılımı", version)
-                    }
-                    if !accessory.room.isEmpty {
-                        Divider()
-                        field("Oda", accessory.room)
                     }
                 }
 
@@ -108,20 +80,27 @@ struct AccessoryDetailView: View {
                             .scaleEffect(reduce || phase.isIdentity ? 1 : 0.98)
                     }
 
-                card {
-                    field("Notlar", accessory.notes, empty: "Not yok")
-                    Divider()
-                    if let data = accessory.attachment, let image = UIImage(data: data) {
-                        Button { showPhoto = true } label: {
-                            HStack {
-                                field("Ekler", "Etiket fotoğrafı")
-                                Image(uiImage: image).resizable().scaledToFill()
-                                    .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
-                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                            }
-                        }.buttonStyle(.plain)
-                    } else {
-                        field("Ekler", "", empty: "Ek yok")
+                let photo = accessory.attachment.flatMap { UIImage(data: $0) }
+                if !accessory.notes.isEmpty || photo != nil {
+                    card {
+                        if !accessory.notes.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Notlar").font(.headline)
+                                Text(accessory.notes).textSelection(.enabled)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if !accessory.notes.isEmpty && photo != nil { Divider() }
+                        if let photo {
+                            Button { showPhoto = true } label: {
+                                HStack {
+                                    Text("Etiket fotoğrafı")
+                                    Spacer()
+                                    Image(uiImage: photo).resizable().scaledToFill()
+                                        .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
+                                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                        }
                     }
                 }
 
@@ -142,8 +121,7 @@ struct AccessoryDetailView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
                     if !accessory.setupCode.isEmpty {
-                    Button("Kurulum kodunu göster", systemImage: "qrcode") { showCode = true }
-                    Button("Kodu kopyala", systemImage: "doc.on.doc", action: copyCode)
+                        Button("Kodu kopyala", systemImage: "doc.on.doc", action: copyCode)
                     }
                     Button(accessory.isFavorite ? "Favorilerden çıkar" : "Favorilere ekle",
                            systemImage: accessory.isFavorite ? "star.slash" : "star") {
@@ -172,11 +150,6 @@ struct AccessoryDetailView: View {
                 controller.present(animated: true)
             }
         } message: { Text("Yalnızca güvendiğin bir yazıcıyı kullan ve etiketi güvenli bir yerde sakla.") }
-        .overlay(alignment: .bottom) {
-            if copied && !showCode {
-                Text("Kod kopyalandı").transition(reduce ? .identity : .move(edge: .bottom).combined(with: .opacity)).padding().background(.regularMaterial, in: Capsule())
-            }
-        }
         .sensoryFeedback(.selection, trigger: accessory.isFavorite)
         .animation(reduce ? nil : .snappy, value: copied)
         .sheet(isPresented: $showPhoto) {
@@ -230,17 +203,60 @@ struct AccessoryDetailView: View {
         }
     }
 
+    private var codeCard: some View {
+        VStack(spacing: 18) {
+            if accessory.setupCode.isEmpty {
+                Label("Kurulum kodu eksik", systemImage: "key.slash").font(.headline).foregroundStyle(.orange)
+                Button { isEditing = true } label: {
+                    Label("Kod ekle", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+                }.buttonStyle(.borderedProminent)
+            } else {
+                HStack(spacing: 6) {
+                    PairingMark(standard: accessory.ecosystem, size: 20)
+                    Text("\(accessory.ecosystem.displayName) kurulum kodu").font(.subheadline)
+                }.foregroundStyle(.secondary)
+                let hidden = mask && !revealed
+                Text(hidden ? String(accessory.setupCode.map { $0.isNumber ? "•" : $0 }) : accessory.setupCode)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .contentTransition(.opacity)
+                    .accessibilityLabel(hidden ? "Kod gizli" : accessory.setupCode)
+                if mask {
+                    Button(revealed ? "Kodu gizle" : "Kodu göster", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
+                }
+                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    Button(action: copyCode) {
+                        Label(copied ? "Kopyalandı" : "Kopyala", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent)
+                    if accessory.setupPayload != nil {
+                        Button { showCode = true } label: {
+                            Label("QR kodu", systemImage: "qrcode").frame(maxWidth: .infinity)
+                        }.buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+        .controlSize(.large)
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 20, content: content)
+        VStack(alignment: .leading, spacing: 14, content: content)
             .padding(20)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
-    private func field(_ title: String, _ value: String, empty: String = "Belirtilmedi") -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text(value.isEmpty ? empty : value).textSelection(.enabled)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+    private func field(_ title: String, _ value: String) -> some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+        return layout {
+            Text(title).foregroundStyle(.secondary)
+            Text(value).textSelection(.enabled).multilineTextAlignment(textSize.isAccessibilitySize ? .leading : .trailing)
+                .frame(maxWidth: .infinity, alignment: textSize.isAccessibilitySize ? .leading : .trailing)
+        }
     }
 
     private func copyCode() {
@@ -256,38 +272,15 @@ struct AccessoryDetailView: View {
 
 private struct PairingMark: View {
     let standard: Ecosystem
+    var size: CGFloat = 30
 
     var body: some View {
         Image(standard == .homeKit ? .homeKitMark : .matterMark)
             .renderingMode(.template)
             .resizable()
             .scaledToFit()
-            .frame(width: 30, height: 30)
-            .foregroundStyle(.black)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
-    }
-}
-
-private struct PairingLabel: View {
-    let standard: Ecosystem
-    let code: String
-
-    var body: some View {
-        let digits = SetupCodeFormatter.digits(code)
-        HStack(spacing: 6) {
-            PairingMark(standard: standard)
-            if standard == .homeKit && digits.count == 8 {
-                Text("\(digits.prefix(4))\n\(digits.suffix(4))")
-            } else {
-                Text(code).lineLimit(2).minimumScaleFactor(0.6)
-            }
-        }
-        .font(.system(.subheadline, design: .monospaced).bold())
-        .foregroundStyle(.black)
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(.white, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.black, lineWidth: 2))
-        .frame(minHeight: 44)
     }
 }
 
@@ -304,7 +297,7 @@ struct QRCodeCard: View {
                         .resizable()
                         .scaledToFit()
                         .padding(20)
-                    PairingMark(standard: standard)
+                    PairingMark(standard: standard).foregroundStyle(.black)
                         .padding(.bottom, 16)
                 }
                 .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

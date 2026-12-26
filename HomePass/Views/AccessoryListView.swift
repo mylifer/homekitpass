@@ -7,6 +7,7 @@ struct AccessoryListView: View {
 
     @Namespace private var space
     @AppStorage("grid") private var grid = false
+    @AppStorage("maskPIN") private var mask = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var path: [Accessory] = []
     @State private var searchText = ""
@@ -60,13 +61,22 @@ struct AccessoryListView: View {
                 }
             }
             .navigationTitle("Cihazlar")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: Accessory.self) { accessory in
                 AccessoryDetailView(accessory: accessory).zoom(accessory.uuid, in: space, enabled: !reduce)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(grid ? "Liste" : "Kartlar", systemImage: grid ? "list.bullet" : "square.grid.2x2") {
-                        withAnimation(reduce ? nil : .snappy) { grid.toggle() }
+                    Menu {
+                        Picker("Görünüm", selection: $grid.animation(reduce ? nil : .snappy)) {
+                            Label("Liste", systemImage: "list.bullet").tag(false)
+                            Label("Kartlar", systemImage: "square.grid.2x2").tag(true)
+                        }
+                        Picker("Göster", selection: $filter) {
+                            ForEach(LibraryFilter.allCases, id: \.self) { Text($0.rawValue) }
+                        }
+                    } label: {
+                        Label("Görünüm ve filtre", systemImage: "line.3.horizontal.decrease")
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -91,38 +101,15 @@ struct AccessoryListView: View {
 
     private var list: some View {
         List {
-            Section {
-                HStack(spacing: 14) {
-                    let count = accessories.filter { !$0.setupCode.isEmpty }.count
-                    ZStack {
-                        Circle().stroke(Color.secondary.opacity(0.15), lineWidth: 5)
-                        Circle().trim(from: 0, to: CGFloat(count) / CGFloat(max(accessories.count, 1)))
-                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Image(systemName: "key.fill").foregroundStyle(Color.accentColor)
-                    }.frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(count) / \(accessories.count) kod kayıtlı").font(.headline)
-                        if count < accessories.count {
-                            Button("Eksik kodları göster") { filter = .missing; searchText = "" }.font(.subheadline)
-                        } else { Text("Tüm cihazların kodu var").font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                }.padding(.vertical, 6)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(LibraryFilter.allCases, id: \.self) { choice in
-                            Button(choice.rawValue) { filter = choice }
-                                .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, 13).padding(.vertical, 8)
-                                .foregroundStyle(filter == choice ? Color.white : Color.primary)
-                                .background(filter == choice ? Color.accentColor : Color.secondary.opacity(0.12), in: Capsule())
-                        }
-                    }.buttonStyle(.plain)
-                }
-            }.listRowSeparator(.hidden).listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 5, leading: 2, bottom: 5, trailing: 2))
+            if filter != .all {
+                HStack {
+                    Label(filter.rawValue, systemImage: "line.3.horizontal.decrease").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Tümünü göster") { filter = .all }.buttonStyle(.borderless)
+                }.font(.subheadline)
+            }
             if filtered.isEmpty {
                 ContentUnavailableView("Eşleşen kayıt yok", systemImage: "magnifyingglass")
-                Button("Filtreleri temizle") { filter = .all; searchText = "" }
             }
             ForEach(sections, id: \.room) { section in
                 Section(section.room.isEmpty ? "Oda atanmamış" : section.room) {
@@ -137,10 +124,15 @@ struct AccessoryListView: View {
                                             if item.isFavorite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
                                         }
                                         Text(item.displayName).font(.headline).lineLimit(2, reservesSpace: true)
-                                        Text(item.setupCode.isEmpty ? "Kod eksik" : item.ecosystem.displayName)
-                                            .font(.caption.weight(.medium)).foregroundStyle(item.setupCode.isEmpty ? Color.orange : Color.secondary)
+                                        Text(item.setupCode.isEmpty ? "Kod eksik" : mask ? item.ecosystem.displayName : item.setupCode)
+                                            .font(.caption.weight(.medium).monospacedDigit())
+                                            .foregroundStyle(item.setupCode.isEmpty ? Color.orange : Color.secondary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
                                     }.padding(16).vaultGlass()
                                 }.buttonStyle(.plain).origin(item.uuid, in: space, enabled: !reduce)
+                                .overlay(alignment: .bottomTrailing) {
+                                    if !item.setupCode.isEmpty { CopyCodeButton(accessory: item).padding(2) }
+                                }
                             }
                         }.padding(.vertical, 4).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                             .transition(reduce ? .identity : .opacity.combined(with: .scale(scale: 0.96)))
@@ -165,7 +157,7 @@ struct AccessoryListView: View {
         Group {
             if filter == .noSerial {
                 Button { serialItem = accessory } label: {
-                    AccessoryRow(accessory: accessory).contentShape(Rectangle())
+                    AccessoryRow(accessory: accessory, copies: false).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             } else {
                 NavigationLink(value: accessory) { AccessoryRow(accessory: accessory) }
@@ -234,6 +226,9 @@ struct AccessoryListView: View {
 
 struct AccessoryRow: View {
     let accessory: Accessory
+    // Off where the whole row already sits inside a button.
+    var copies = true
+    @AppStorage("maskPIN") private var mask = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -248,21 +243,46 @@ struct AccessoryRow: View {
                             .foregroundStyle(.yellow)
                     }
                 }
-                Text([accessory.setupCode.isEmpty ? "Kod eksik" : accessory.ecosystem.displayName, accessory.manufacturer, accessory.model]
+                Text([accessory.setupCode.isEmpty ? "Kod eksik" : mask ? accessory.ecosystem.displayName : accessory.setupCode, accessory.manufacturer]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .lineLimit(2)
-                    .font(.subheadline)
+                    .font(.subheadline.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
             if accessory.setupCode.isEmpty {
-                Image(systemName: "key.slash").foregroundStyle(.orange)
-            } else if accessory.setupPayload != nil {
-                Image(systemName: "qrcode")
-                    .foregroundStyle(.tertiary)
+                Image(systemName: "key.slash").foregroundStyle(.orange).accessibilityHidden(true)
+            } else if copies {
+                CopyCodeButton(accessory: accessory)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 5)
+    }
+}
+
+struct CopyCodeButton: View {
+    let accessory: Accessory
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            CodeClipboard.copy(accessory.setupCode)
+            copied = true
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .tint(.accentColor)
+        .accessibilityLabel(copied ? "Kopyalandı" : "\(accessory.displayName) kodunu kopyala")
+        .sensoryFeedback(.success, trigger: copied) { _, now in now }
+        .task(id: copied) {
+            guard copied else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            copied = false
+        }
     }
 }
 

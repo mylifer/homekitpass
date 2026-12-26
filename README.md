@@ -12,7 +12,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 - **Fotoğraftan okuma**: ekran görüntüsü ya da etiket fotoğrafındaki QR/kod.
 - **QR kodu yeniden üretme**: Kayıtlı koddan taranabilir QR kod gösterir. Başka bir iPhone'da Ev uygulamasıyla doğrudan taranabilir.
 - QR içeriğinden kurulum kodu, kategori ve kurulum kimliği (setup ID) otomatik çözülür. Matter QR'ından manuel eşleştirme kodu hesaplanır.
-- Oda bazlı gruplama, favoriler, arama, not alanı, tek dokunuşla kopyalama.
+- Oda bazlı gruplama, favoriler, arama, not alanı, listelerden ve detaydan tek dokunuşla kopyalama.
 - JSON yedekleme / geri yükleme (birleştirerek; aynı kayıtta daha yeni olan korunur).
 
 ## Envanter ve gizlilik

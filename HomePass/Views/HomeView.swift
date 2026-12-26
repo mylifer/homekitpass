@@ -40,6 +40,11 @@ struct HomeView: View {
             }
             .navigationDestination(for: Accessory.self) { AccessoryDetailView(accessory: $0) }
         }
+        .task(id: ReminderTap.shared.device) {
+            guard let device = ReminderTap.shared.device else { return }
+            ReminderTap.shared.device = nil
+            if let item = items.first(where: { $0.uuid == device }) { path = NavigationPath([item]) }
+        }
         .sheet(isPresented: $importing) { HomePicker() }
         .sheet(item: $mode) { AddAccessoryFlow(mode: $0) }
     }

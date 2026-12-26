@@ -33,6 +33,9 @@ struct VaultTabs: View {
             tab = 2
             shortcut = true
         }
+        .onChange(of: ReminderTap.shared.device, initial: true) { _, device in
+            if device != nil { tab = 0 }
+        }
         .sheet(isPresented: $shortcut) { AddAccessoryFlow(mode: .scan) }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
@@ -97,10 +100,15 @@ struct InventoryGroup: View {
                 else { selectedID = item.uuid }
             } label: {
                 HStack {
-                    AccessoryRow(accessory: item)
+                    AccessoryRow(accessory: item, copies: false)
+                    if copies(item) { Color.clear.frame(width: 44, height: 44) }
                     Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
+            // Beside the row's button, not inside it, so each keeps its own tap.
+            .overlay(alignment: .trailing) {
+                if copies(item) { CopyCodeButton(accessory: item).padding(.trailing, 18) }
+            }
         }.navigationTitle(title)
         .sheet(item: $serialItem) { item in SerialEditor(item: item) }
         // Saving the missing value removes the source row. Keep the destination
@@ -114,4 +122,6 @@ struct InventoryGroup: View {
         }
         .overlay { if results.isEmpty { ContentUnavailableView("Kayıt yok", systemImage: "checkmark.circle") } }
     }
+
+    private func copies(_ item: Accessory) -> Bool { !editSerial && !item.setupCode.isEmpty }
 }

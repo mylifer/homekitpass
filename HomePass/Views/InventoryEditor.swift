@@ -204,9 +204,13 @@ struct InventoryPanel: View {
             HStack {
                 Text("Envanter").font(.headline)
                 Spacer()
-                Button("Düzenle", systemImage: "slider.horizontal.3") { editing = true }
+                Button(isEmpty ? "Ekle" : "Düzenle", systemImage: isEmpty ? "plus" : "slider.horizontal.3") { editing = true }
             }
-            LabeledContent("Durum", value: item.lifeStage ?? Inventory.stages[0])
+            if isEmpty {
+                Text("Fiyat, garanti, fatura ve bakım bilgilerini burada saklayabilirsin.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            line("Durum", item.lifeStage == Inventory.stages.first ? nil : item.lifeStage)
             if let date = item.checkedAt {
                 LabeledContent(item.online == true ? "Erişilebilir" : "Çevrimdışı", value: date.formatted(date: .abbreviated, time: .shortened))
                 if let level = item.batteryLevel { LabeledContent("Pil", value: "%\(level)") }
@@ -239,6 +243,14 @@ struct InventoryPanel: View {
                 }
             }
         }
+    }
+
+    private var isEmpty: Bool {
+        let texts = [item.storeName, item.ipAddress, item.macAddress, item.bridge, item.manualURL, item.serviceLog,
+                     item.lifeStage == Inventory.stages.first ? nil : item.lifeStage,
+                     item.network == Inventory.links.first ? nil : item.network]
+        return texts.allSatisfy { ($0 ?? "").isEmpty } && item.price == nil && item.receipt == nil && item.checkedAt == nil
+            && [item.purchaseDate, item.warrantyEnd, item.batteryDate, item.maintenanceDate].allSatisfy { $0 == nil }
     }
 
     @ViewBuilder private func line(_ title: String, _ value: String?) -> some View {

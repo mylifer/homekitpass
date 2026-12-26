@@ -74,4 +74,93 @@ final class SerialTests: XCTestCase {
         app.swipeUp()
         keep("ana-sayfa-son")
     }
+
+    @MainActor
+    private func start(_ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-skipLaunchSplash", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + extra
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func keep(_ name: String, _ app: XCUIApplication) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    // Copying from a row must not open it; the rest of the row still must.
+    @MainActor
+    func testCopy() {
+        let app = start()
+        let salon = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Salon'")).firstMatch
+        for _ in 0..<3 where !salon.waitForExistence(timeout: 8) || !salon.isHittable { app.swipeUp() }
+        salon.tap()
+        let copy = app.buttons["Işık şeridi kodunu kopyala"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        keep("oda", app)
+        copy.tap()
+        XCTAssertTrue(app.buttons["Kopyalandı"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Salon"].exists)
+        app.staticTexts["Işık şeridi"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Kopyala"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["482-16-305"].firstMatch.exists)
+        keep("detay", app)
+        app.buttons["Kopyala"].tap()
+        XCTAssertTrue(app.buttons["Kopyalandı"].waitForExistence(timeout: 2))
+        app.buttons["QR kodu"].tap()
+        XCTAssertTrue(app.buttons["Bitti"].waitForExistence(timeout: 8))
+        app.buttons["Bitti"].tap()
+        app.swipeUp()
+        keep("detay-alt", app)
+        XCUIDevice.shared.appearance = .dark
+        app.swipeDown()
+        sleep(1)
+        keep("detay-karanlik", app)
+        XCUIDevice.shared.appearance = .light
+    }
+
+    @MainActor
+    func testDevices() {
+        let app = start(["-previewTab", "1"])
+        XCTAssertTrue(app.navigationBars["Cihazlar"].waitForExistence(timeout: 30))
+        let copy = app.buttons["Hareket sensörü kodunu kopyala"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        copy.tap()
+        XCTAssertTrue(app.buttons["Kopyalandı"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Cihazlar"].exists)
+        keep("cihazlar", app)
+        app.buttons["Görünüm ve filtre"].tap()
+        XCTAssertTrue(app.buttons["Kodu eksik"].waitForExistence(timeout: 5))
+        keep("filtre", app)
+        app.buttons["Kodu eksik"].tap()
+        XCTAssertTrue(app.buttons["Tümünü göster"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Hareket sensörü"].exists)
+        keep("filtreli", app)
+        app.buttons["Tümünü göster"].tap()
+        app.buttons["Görünüm ve filtre"].tap()
+        app.buttons["Kartlar"].tap()
+        XCTAssertTrue(app.buttons["Hareket sensörü kodunu kopyala"].waitForExistence(timeout: 5))
+        keep("kartlar", app)
+        app.staticTexts["Kapı zili"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Kod ekle"].waitForExistence(timeout: 8))
+        keep("detay-kodsuz", app)
+    }
+
+    // What a tapped reminder does, starting on another tab and with codes hidden.
+    @MainActor
+    func testReminder() {
+        let app = start(["-tapReminder", "Perde", "-previewTab", "3", "-maskPIN", "YES"])
+        XCTAssertTrue(app.staticTexts["Perde"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Kodu göster"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["907-31-564"].exists)
+        keep("gizli-kod", app)
+        app.buttons["Kodu göster"].tap()
+        XCTAssertTrue(app.staticTexts["907-31-564"].firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["HomePass"].waitForExistence(timeout: 8))
+    }
 }

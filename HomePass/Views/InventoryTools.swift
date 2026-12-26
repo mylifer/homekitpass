@@ -8,19 +8,22 @@ struct ReminderPlan: Equatable {
         let id: String
         let date: Date
         let title: String
+        let body: String
+        let device: UUID
     }
     var entries: [Entry] = []
     init(items: [Accessory], enabled: Bool) {
         guard enabled else { return }
         let calendar = Calendar.current
         for item in items where item.archivedAt == nil {
-            for (date, days, title) in [(item.warrantyEnd,30,"Garanti bitimine 30 gün kaldı"),
-                                        (item.warrantyEnd,7,"Garanti bitimine 7 gün kaldı"),
-                                        (item.maintenanceDate,0,"Bugün bakım günü")] {
+            for (date, days, body) in [(item.warrantyEnd,30,"Garantisi 30 gün sonra bitiyor."),
+                                       (item.warrantyEnd,7,"Garantisi 7 gün sonra bitiyor."),
+                                       (item.maintenanceDate,0,"Bugün bakım günü.")] {
                 guard let date, let day = calendar.date(byAdding: .day, value: -days, to: date),
                       let fire = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: day),
                       fire > .now else { continue }
-                entries.append(Entry(id: "inventory-\(item.uuid)-\(days)", date: fire, title: title))
+                entries.append(Entry(id: "inventory-\(item.uuid)-\(days)", date: fire,
+                                     title: item.displayName, body: body, device: item.uuid))
             }
         }
         entries.sort { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }
@@ -35,12 +38,40 @@ struct ReminderPlan: Equatable {
             guard !Task.isCancelled else { return }
             let content = UNMutableNotificationContent()
             content.title = entry.title
-            content.body = "Ayrıntılar için HomePass kontrol listesine göz at."
+            content.body = entry.body
+            content.userInfo = [ReminderTap.key: entry.device.uuidString]
             content.sound = .default
             let components = Calendar.current.dateComponents([.year,.month,.day,.hour,.minute], from: entry.date)
             try? await center.add(UNNotificationRequest(identifier: entry.id, content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)))
         }
+    }
+}
+
+// The device whose reminder was tapped, until the home screen has opened it.
+@MainActor @Observable final class ReminderTap {
+    static let shared = ReminderTap()
+    nonisolated static let key = "device"
+    var device: UUID?
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    // Handler variants on purpose: the async ones finish off the main thread, which UIKit rejects.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        ReminderTap.shared.device = (response.notification.request.content.userInfo[ReminderTap.key] as? String)
+            .flatMap { UUID(uuidString: $0) }
+        done()
     }
 }
 
@@ -57,7 +88,7 @@ struct InventorySettings: View {
             Toggle("Favorileri ana sayfada göster", isOn: $favorites)
             Toggle("Son güncellenenleri göster", isOn: $recent)
             Toggle("Ekran kaydında uygulamayı gizle", isOn: $hideRecording)
-            Toggle("Detayda kodları gizle", isOn: $mask)
+            Toggle("Kodları gizle", isOn: $mask)
         }
         Section {
             Toggle("Garanti ve bakım bildirimleri", isOn: Binding(get: { remind }, set: { enabled in
@@ -71,7 +102,7 @@ struct InventorySettings: View {
             NavigationLink("Son Silinenler") { Trash() }
             NavigationLink("Envanter ve PDF") { InventoryReport(items: items) }
         } footer: {
-            Text("Garanti bitiminden 30 ve 7 gün önce, bakım günü saat 10.00’da bildirim al. En yakın 60 hatırlatma planlanır.")
+            Text("Garanti bitiminden 30 ve 7 gün önce, bakım günü saat 10.00’da bildirim al. Bildirime dokununca cihaz açılır. En yakın 60 hatırlatma planlanır.")
         }.alert("Bildirim izni gerekiyor", isPresented: $denied) {
             Button("Ayarları aç") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             Button("Vazgeç", role: .cancel) {}
