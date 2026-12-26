@@ -46,10 +46,10 @@ jobs:
           shot 1 NO warm 40
           for look in light dark; do
             xcrun simctl ui "$id" appearance "$look"
-            for n in 1 2 3 4 5; do shot "$n" NO "$n-$look" 7; done
+            for n in 1 2 3 4 5; do shot "$n" NO "$n-$look" 11; done
           done
           xcrun simctl ui "$id" appearance light
-          for n in 1 2 3 4 5; do shot "$n" YES "$n-end" 7; done
+          for n in 1 2 3 4 5; do shot "$n" YES "$n-end" 11; done
       - uses: actions/upload-artifact@v6
         if: always()
         with:

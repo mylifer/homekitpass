@@ -35,7 +35,7 @@ struct HomeSummary: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                overview
+                overview.padding(.top, 8)
                 favorites
                 HStack(spacing: 14) { warranty; backup }.fixedSize(horizontal: false, vertical: true)
                 if !spending.isEmpty { chart }
@@ -121,13 +121,14 @@ struct HomeSummary: View {
 
     private var chart: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title("Harcama", "chart.bar.fill", .purple, shelf: nil)
+            title("Harcama", "chart.bar.fill", .indigo, shelf: nil)
             Text(spending.map(\.total).reduce(0, +), format: .currency(code: "TRY").precision(.fractionLength(0)))
                 .font(.system(.title, design: .rounded, weight: .bold))
             Chart(spending) { spend in
                 BarMark(x: .value("Oda", spend.id), y: .value("Tutar", spend.total), width: .ratio(0.62))
-                    .foregroundStyle(Color.purple.gradient).cornerRadius(7)
+                    .foregroundStyle(Color.indigo.gradient).cornerRadius(7)
             }
+            .chartXAxis { AxisMarks { AxisValueLabel() } }
             .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
             .frame(height: 150)
         }.homeCard()

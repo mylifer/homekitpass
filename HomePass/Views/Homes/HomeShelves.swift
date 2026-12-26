@@ -10,6 +10,15 @@ struct HomeShelves: View {
     private let shelves: [HomeShelf] = [.all, .favorites, .missing, .warranty, .homeKit, .matter]
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list.onAppear {
+                // Simulator capture of the lower half.
+                if UserDefaults.standard.bool(forKey: "homeBottom") { proxy.scrollTo("end", anchor: .bottom) }
+            }
+        }
+    }
+
+    private var list: some View {
         List {
             if search.isEmpty {
                 Section {
@@ -28,11 +37,11 @@ struct HomeShelves: View {
                 }.headerProminence(.increased)
                 Section {
                     NavigationLink { InventoryReport(items: items) } label: {
-                        row("Harcama ve Envanter", "chart.bar.fill", .purple)
+                        row("Harcama ve Envanter", "chart.bar.fill", .indigo)
                     }
                     NavigationLink { MovingList() } label: {
                         row("Taşınma Listesi", "shippingbox.fill", .brown)
-                    }
+                    }.id("end")
                 }
             } else {
                 ForEach(items.filter { ($0.name + $0.room + $0.setupCode + $0.manufacturer).localizedStandardContains(search) }) { item in

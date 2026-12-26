@@ -43,7 +43,7 @@ struct HomeTiles: View {
         let shown = items.filter(kind.includes)
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                chips
+                chips.padding(.top, 8)
                 ForEach(HomeStyle.rooms(shown), id: \.self) { room in
                     VStack(alignment: .leading, spacing: 12) {
                         NavigationLink(value: HomeShelf.room(room)) {
@@ -89,14 +89,14 @@ struct HomeTiles: View {
     private func tile(_ item: Accessory) -> some View {
         let ready = !item.setupCode.isEmpty
         return NavigationLink(value: item) {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: item.category.symbolName).symbolVariant(.fill)
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(ready ? Color.white : Color.secondary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 36, height: 36)
                     .background(ready ? AnyShapeStyle(HomeStyle.color(item.category).gradient) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.displayName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(item.displayName).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     Group {
                         if ready { HomeCode(item: item).foregroundStyle(.secondary) }
                         else { Text("Kod ekle").foregroundStyle(.orange) }
@@ -104,7 +104,7 @@ struct HomeTiles: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12).frame(height: 68)
+            .padding(.leading, 11).padding(.trailing, 8).frame(height: 68)
             .background(ready ? AnyShapeStyle(scheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.92)) : AnyShapeStyle(.thinMaterial),
                         in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         }

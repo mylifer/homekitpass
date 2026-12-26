@@ -33,7 +33,7 @@ struct HomeToday: View {
             Text(text).font(.title2.bold())
             Spacer()
             if let shelf { NavigationLink("Tümü", value: shelf) }
-        }.padding(.horizontal, 20)
+        }.padding(.horizontal, 16)
     }
 
     private func feature(_ item: Accessory, count: Int) -> some View {
@@ -67,7 +67,7 @@ struct HomeToday: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .shadow(color: .black.opacity(0.16), radius: 18, y: 10)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16).padding(.top, 8)
     }
 
     private func codes(_ list: [Accessory]) -> some View {
@@ -87,12 +87,12 @@ struct HomeToday: View {
                         }.buttonStyle(.plain)
                         CopyButton(item: item, title: true)
                     }
-                    .overlay(alignment: .bottom) { Divider().padding(.leading, 72).offset(y: 9) }
-                    .containerRelativeFrame(.horizontal) { width, _ in width - 48 }
+                    .overlay(alignment: .bottom) { Rectangle().fill(Color(.separator)).frame(height: 0.5).padding(.leading, 72).offset(y: 9) }
+                    .containerRelativeFrame(.horizontal) { width, _ in width - 40 }
                 }
             }.scrollTargetLayout()
         }
-        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
     }
 
@@ -102,17 +102,17 @@ struct HomeToday: View {
                 ForEach(HomeStyle.rooms(items), id: \.self) { room in
                     NavigationLink(value: HomeShelf.room(room)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Image(systemName: HomeStyle.symbol(room: room)).font(.system(size: 30, weight: .medium))
+                            Image(systemName: HomeStyle.symbol(room: room)).font(.system(size: 28, weight: .medium)).foregroundStyle(HomeStyle.color(room: room))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             Text(room).font(.headline).lineLimit(1)
-                            Text("\(items.filter { $0.roomTitle == room }.count) cihaz").font(.subheadline).opacity(0.85)
+                            Text("\(items.filter { $0.roomTitle == room }.count) cihaz").font(.subheadline).foregroundStyle(.secondary)
                         }
-                        .foregroundStyle(.white).padding(16).frame(width: 148, height: 148)
-                        .background(HomeStyle.color(room: room).gradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .padding(16).frame(width: 140, height: 132)
+                        .background(HomeStyle.color(room: room).opacity(0.14), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     }.buttonStyle(.plain)
                 }
             }
-        }.contentMargins(.horizontal, 20, for: .scrollContent)
+        }.contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     private func warranty(_ item: Accessory) -> some View {
@@ -127,7 +127,7 @@ struct HomeToday: View {
                 Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
             }
             .padding(16).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }.buttonStyle(.plain).padding(.horizontal, 20)
+        }.buttonStyle(.plain).padding(.horizontal, 16)
     }
 }
 #endif

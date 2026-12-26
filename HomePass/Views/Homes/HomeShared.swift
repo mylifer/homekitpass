@@ -13,6 +13,7 @@ struct HomeCandidate: View {
         NavigationStack {
             screen
                 .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "homeBottom") ? .bottom : .top)
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .navigationDestination(for: Accessory.self) { AccessoryDetailView(accessory: $0) }
                 .navigationDestination(for: HomeShelf.self) { shelf in
                     InventoryGroup(title: shelf.title, includes: shelf.includes)
@@ -145,6 +146,19 @@ enum HomeStyle {
         case .windowCovering, .window: .indigo
         case .homePod, .speaker, .appleTV, .television: .purple
         default: .gray
+        }
+    }
+
+    // Deep enough for white text.
+    static func pass(_ category: AccessoryCategory) -> [Color] {
+        switch color(category) {
+        case .orange: [Color(red: 0.95, green: 0.50, blue: 0.13), Color(red: 0.80, green: 0.31, blue: 0.05)]
+        case .blue: [Color(red: 0.14, green: 0.48, blue: 0.95), Color(red: 0.05, green: 0.27, blue: 0.70)]
+        case .green: [Color(red: 0.13, green: 0.64, blue: 0.40), Color(red: 0.03, green: 0.42, blue: 0.28)]
+        case .cyan, .teal: [Color(red: 0.03, green: 0.58, blue: 0.63), Color(red: 0.02, green: 0.36, blue: 0.43)]
+        case .indigo: [Color(red: 0.42, green: 0.40, blue: 0.92), Color(red: 0.24, green: 0.21, blue: 0.66)]
+        case .purple: [Color(red: 0.62, green: 0.32, blue: 0.86), Color(red: 0.39, green: 0.15, blue: 0.62)]
+        default: [Color(red: 0.36, green: 0.41, blue: 0.46), Color(red: 0.20, green: 0.24, blue: 0.29)]
         }
     }
 

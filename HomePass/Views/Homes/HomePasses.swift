@@ -65,10 +65,10 @@ struct HomePasses: View {
                                         DeviceTile(item: item, size: 42)
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(item.displayName).font(.body.weight(.medium)).lineLimit(1)
-                                            Text(item.roomTitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                            HomeCode(item: item).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                         }
                                         Spacer(minLength: 0)
-                                        HomeCode(item: item).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(item.roomTitle).font(.subheadline).foregroundStyle(.tertiary).lineLimit(1)
                                     }.contentShape(Rectangle())
                                 }.buttonStyle(.plain)
                                 CopyButton(item: item)
@@ -77,7 +77,7 @@ struct HomePasses: View {
                         }
                     }.background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }.padding(.horizontal, 16)
-            }.padding(.top, 6).padding(.bottom, 24)
+            }.padding(.top, 12).padding(.bottom, 24)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Kodlarım")
@@ -118,9 +118,9 @@ private struct HomePass: View {
         }
         .foregroundStyle(.white).padding(20).frame(height: 392)
         .background {
-            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(HomeStyle.color(item.category).gradient)
-                .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(.black.opacity(0.18)))
+            RoundedRectangle(cornerRadius: 32, style: .continuous).fill(LinearGradient(colors: HomeStyle.pass(item.category), startPoint: .topLeading, endPoint: .bottomTrailing))
         }
+        .compositingGroup()
         .shadow(color: .black.opacity(0.15), radius: 14, y: 8)
         .task(id: item.setupPayload) { code = item.setupPayload.flatMap { QRCodeGenerator.image(for: $0) } }
     }
