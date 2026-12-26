@@ -14,6 +14,7 @@ struct AccessoryListView: View {
 
     @State private var showHome = false
     @State private var filter = LibraryFilter.all
+    @State private var serialItem: Accessory?
     @State private var pendingDelete: Accessory?
 
     private enum LibraryFilter: String, CaseIterable {
@@ -77,6 +78,7 @@ struct AccessoryListView: View {
                     addMenu
                 }
             }
+            .sheet(item: $serialItem) { item in SerialEditor(item: item) }
             .sheet(isPresented: $showHome) { HomePicker() }
             .confirmationDialog("Bu kayıt silinsin mi?", isPresented: Binding(
                 get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
@@ -132,7 +134,7 @@ struct AccessoryListView: View {
                     if grid {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 142), spacing: 12)], spacing: 12) {
                             ForEach(section.items) { item in
-                                Button { path.append(item) } label: {
+                                Button { if filter == .noSerial { serialItem = item } else { path.append(item) } } label: {
                                     VStack(alignment: .leading, spacing: 10) {
                                         HStack {
                                             ProductImage(item: item, size: 54)
@@ -165,8 +167,14 @@ struct AccessoryListView: View {
     }
 
     private func row(for accessory: Accessory) -> some View {
-        NavigationLink(value: accessory) {
-            AccessoryRow(accessory: accessory)
+        Group {
+            if filter == .noSerial {
+                Button { serialItem = accessory } label: {
+                    AccessoryRow(accessory: accessory).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            } else {
+                NavigationLink(value: accessory) { AccessoryRow(accessory: accessory) }
+            }
         }
         .origin(accessory.uuid, in: space, enabled: !reduce)
         .swipeActions(edge: .leading) {

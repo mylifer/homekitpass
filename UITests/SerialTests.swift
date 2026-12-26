@@ -15,7 +15,7 @@ final class SerialTests: XCTestCase {
         }
         tap("Seri numarası eksik")
         tap("Eksik lamba")
-        tap("Seri numarası ekle")
+
         let field = app.textFields["Seri numarası"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         sleep(12)
@@ -25,6 +25,10 @@ final class SerialTests: XCTestCase {
         field.tap()
         field.typeText("TEST1234")
         app.buttons["Kaydet"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Kayıt yok"].firstMatch.waitForExistence(timeout: 8))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Cihazlar"].tap()
+        tap("Eksik lamba")
         XCTAssertTrue(app.staticTexts["TEST1234"].firstMatch.waitForExistence(timeout: 8))
         XCTAssertEqual(app.state, .runningForeground)
     }

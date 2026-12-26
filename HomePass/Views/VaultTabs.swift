@@ -220,19 +220,25 @@ private struct Overview: View {
 
 struct InventoryGroup: View {
     let title: String
+    var editSerial = false
     let includes: (Accessory) -> Bool
+    @State private var serialItem: Accessory?
     @State private var selectedID: UUID?
     @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var items: [Accessory]
     var body: some View {
         let results = items.filter(includes)
         List(results) { item in
-            Button { selectedID = item.uuid } label: {
+            Button {
+                if editSerial { serialItem = item }
+                else { selectedID = item.uuid }
+            } label: {
                 HStack {
                     AccessoryRow(accessory: item)
                     Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
         }.navigationTitle(title)
+        .sheet(item: $serialItem) { item in SerialEditor(item: item) }
         // Saving the missing value removes the source row. Keep the destination
         // anchored to the full collection until the user navigates back.
         .navigationDestination(item: $selectedID) { id in
@@ -252,7 +258,7 @@ private struct HealthLinks: View {
         let duplicates = Inventory.duplicates(items)
         VStack(spacing: 16) {
             link("Kurulum kodu eksik", "key", .orange) { $0.setupCode.isEmpty }
-            link("Seri numarası eksik", "barcode", .blue) { $0.effectiveSerial.isEmpty }
+            link("Seri numarası eksik", "barcode", .blue, editSerial: true) { $0.effectiveSerial.isEmpty }
             link("Olası tekrarlar", "square.on.square", .purple) { duplicates.contains($0.uuid) }
             link("Garanti · 30 gün", "shield", .teal) { $0.warrantySoon }
             link("Bakım · 7 gün veya gecikmiş", "wrench", .orange) { $0.maintenanceSoon }
@@ -264,9 +270,9 @@ private struct HealthLinks: View {
         }.padding(20).vaultGlass()
     }
 
-    private func link(_ title: String, _ icon: String, _ color: Color, _ check: @escaping (Accessory) -> Bool) -> some View {
+    private func link(_ title: String, _ icon: String, _ color: Color, editSerial: Bool = false, _ check: @escaping (Accessory) -> Bool) -> some View {
         NavigationLink {
-            InventoryGroup(title: title, includes: check)
+            InventoryGroup(title: title, editSerial: editSerial, includes: check)
         } label: {
             HStack {
                 Image(systemName: icon).frame(width: 24).foregroundStyle(color)

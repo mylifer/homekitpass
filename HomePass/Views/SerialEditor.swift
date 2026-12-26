@@ -20,11 +20,16 @@ struct SerialEditor: View {
         NavigationStack {
             Form {
                 Section {
+                    LabeledContent("Cihaz", value: item.displayName)
+                    LabeledContent("Oda", value: item.roomTitle)
+                    if !item.model.isEmpty { LabeledContent("Model", value: item.model) }
+                }
+                Section {
                     TextField("Seri numarası", text: $serial)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     Button("Tara veya ekran görüntüsü seç", systemImage: "barcode.viewfinder") { scanning = true }
-                } header: { Text(item.displayName) }
+                }
                 footer: {
                     Text("Cihazın S/N etiketini kullan. Yalnızca seri numarası değişir.")
                 }
