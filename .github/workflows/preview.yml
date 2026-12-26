@@ -1,21 +1,26 @@
 name: Simulator preview
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macos-15, macos-15-intel veya macos-26"
+        default: macos-15
 permissions:
   contents: read
 jobs:
   preview:
-    runs-on: macos-15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 34
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - if: startsWith(inputs.runner, 'macos-15')
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
       - name: Build preview
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
-          xcodebuild -quiet -scheme HomePass -project HomePass.xcodeproj -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath /tmp/preview CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY' build
+          xcodebuild -quiet -scheme HomePass -project HomePass.xcodeproj -configuration Debug -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" -derivedDataPath /tmp/preview CODE_SIGNING_ALLOWED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY' build
       - name: Start simulator
         timeout-minutes: 10
         run: |
@@ -29,7 +34,7 @@ jobs:
         run: |
           xcrun simctl install "$id" /tmp/preview/Build/Products/Debug-iphonesimulator/HomePass.app
       - name: Capture home candidates
-        timeout-minutes: 14
+        timeout-minutes: 20
         run: |
           mkdir screenshots
           xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
