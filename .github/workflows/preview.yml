@@ -41,15 +41,22 @@ jobs:
           shot() {
             xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -skipLaunchSplash YES -homeCandidate "$1" -homeBottom "$2" -AppleLanguages "(tr)" -AppleLocale tr_TR
             sleep "$4"
-            xcrun simctl io "$id" screenshot screenshots/"$3".png
+            # The bare launch screen compresses to a tiny file; wait until the app has drawn.
+            for try in 1 2 3 4 5 6; do
+              xcrun simctl io "$id" screenshot screenshots/"$3".png
+              size=$(stat -f %z screenshots/"$3".png)
+              echo "$3 deneme $try: $size"
+              if [ "$size" -gt 200000 ]; then sleep 2; xcrun simctl io "$id" screenshot screenshots/"$3".png; break; fi
+              sleep 5
+            done
           }
           shot 1 NO warm 40
           for look in light dark; do
             xcrun simctl ui "$id" appearance "$look"
-            for n in 1 2 3 4 5; do shot "$n" NO "$n-$look" 11; done
+            for n in 1 2 3 4 5; do shot "$n" NO "$n-$look" 8; done
           done
           xcrun simctl ui "$id" appearance light
-          for n in 1 2 3 4 5; do shot "$n" YES "$n-end" 11; done
+          for n in 1 2 3 4 5; do shot "$n" YES "$n-end" 8; done
       - uses: actions/upload-artifact@v6
         if: always()
         with:

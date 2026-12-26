@@ -66,7 +66,7 @@ struct HomePasses: View {
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(item.displayName).font(.body.weight(.medium)).lineLimit(1)
                                             HomeCode(item: item).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                        }
+                                        }.layoutPriority(1)
                                         Spacer(minLength: 0)
                                         Text(item.roomTitle).font(.subheadline).foregroundStyle(.tertiary).lineLimit(1)
                                     }.contentShape(Rectangle())

@@ -50,6 +50,7 @@ struct HomeShelves: View {
             }
         }
         .listSectionSpacing(24)
+        .contentMargins(.top, 6, for: .scrollContent)
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Cihaz, oda veya kod")
         .navigationTitle("HomePass")
         .navigationDestination(item: $shelf) { InventoryGroup(title: $0.title, includes: $0.includes) }
