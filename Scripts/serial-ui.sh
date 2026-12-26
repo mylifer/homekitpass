@@ -9,7 +9,7 @@ target = project.new_target(:ui_test_bundle, 'SerialUITests', :ios, '17.0')
 target.add_dependency(app)
 target.add_file_references([project.main_group.new_file('UITests/SerialTests.swift')])
 target.build_configurations.each do |config|
-  config.build_settings.merge!({'TEST_TARGET_NAME'=>'HomePass','GENERATE_INFOPLIST_FILE'=>'YES','PRODUCT_BUNDLE_IDENTIFIER'=>'com.mylifer.homekitpass.serialtests','SWIFT_VERSION'=>'5.0'})
+  config.build_settings.merge!({'PRODUCT_NAME'=>'SerialUITests','TEST_TARGET_NAME'=>'HomePass','GENERATE_INFOPLIST_FILE'=>'YES','PRODUCT_BUNDLE_IDENTIFIER'=>'com.mylifer.homekitpass.serialtests','SWIFT_VERSION'=>'5.0'})
 end
 project.save
 scheme = Xcodeproj::XCScheme.new

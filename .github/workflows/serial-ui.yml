@@ -1,5 +1,11 @@
 name: Serial number UI test
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: "Run original build 10 screens with synthetic fixtures"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -12,6 +18,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - if: inputs.baseline
+        run: git restore --source=7f25410 -- HomePass UITests
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
