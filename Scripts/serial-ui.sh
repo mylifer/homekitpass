@@ -19,4 +19,20 @@ RUBY
 id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,group in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in group if "iPhone" in d["name"]))')
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b
+mkdir -p captures
+(
+  while sleep 5; do
+    pid=$(pgrep -x HomePass | head -1 || true)
+    if [[ -n "$pid" ]]; then
+      for i in 1 2 3 4 5 6 7 8; do
+        sleep 10
+        kill -0 "$pid" 2>/dev/null || break
+        sample "$pid" 1 10 -file "captures/trace-$i.txt" || true
+      done
+      break
+    fi
+  done
+) &
+monitor=$!
+trap 'kill "$monitor" 2>/dev/null || true' EXIT
 xcodebuild test -project HomePass.xcodeproj -scheme SerialUITests -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO -only-testing:SerialUITests -resultBundlePath SerialResult.xcresult SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY'

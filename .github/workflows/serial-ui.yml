@@ -2,6 +2,9 @@ name: Serial number UI test
 on:
   workflow_dispatch:
     inputs:
+      modern:
+        type: boolean
+        default: false
       baseline:
         description: "Run original build 10 screens with synthetic fixtures"
         type: boolean
@@ -10,9 +13,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: macos-15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    runs-on: ${{ inputs.modern && 'macos-26' || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -21,6 +22,8 @@ jobs:
           fetch-depth: 0
       - if: inputs.baseline
         run: git restore --source=7f25410 -- HomePass UITests
+      - if: inputs.modern == false
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
