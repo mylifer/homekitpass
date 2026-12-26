@@ -18,7 +18,7 @@ struct VaultTabs: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Overview(tab: $tab).tabItem { Label("Ana Sayfa", systemImage: "house.fill") }.tag(0)
+            home.tabItem { Label("Ana Sayfa", systemImage: "house.fill") }.tag(0)
             AccessoryListView().tabItem { Label("Cihazlar", systemImage: "square.grid.2x2.fill") }.tag(1)
             ScanHub().tabItem { Label("Tara", systemImage: "viewfinder") }.tag(2)
             SettingsView(embedded: true).tabItem { Label("Ayarlar", systemImage: "gearshape.fill") }.tag(3)
@@ -46,6 +46,17 @@ struct VaultTabs: View {
             do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
             await plan.schedule()
         }
+    }
+}
+
+private extension VaultTabs {
+    @ViewBuilder var home: some View {
+        #if PREVIEW_INVENTORY && targetEnvironment(simulator)
+        let candidate = UserDefaults.standard.integer(forKey: "homeCandidate")
+        if candidate > 0 { HomeCandidate(number: candidate) } else { Overview(tab: $tab) }
+        #else
+        Overview(tab: $tab)
+        #endif
     }
 }
 

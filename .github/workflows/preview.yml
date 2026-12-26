@@ -4,8 +4,10 @@ permissions:
   contents: read
 jobs:
   preview:
-    runs-on: macos-26
-    timeout-minutes: 26
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    timeout-minutes: 34
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,28 +28,23 @@ jobs:
         timeout-minutes: 2
         run: |
           xcrun simctl install "$id" /tmp/preview/Build/Products/Debug-iphonesimulator/HomePass.app
-      - name: Capture synthetic inventory
-        timeout-minutes: 8
+      - name: Capture home candidates
+        timeout-minutes: 14
         run: |
           mkdir screenshots
-          for look in light dark locked; do
-            lock=NO
-            if [ "$look" = locked ]; then lock=YES; else xcrun simctl ui "$id" appearance "$look"; fi
-            xcrun simctl io "$id" recordVideo --codec h264 --force screenshots/opening-"$look".mov &
-            recorder=$!
-            sleep 4
-            xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -lockEnabled "$lock"
-            sleep 12
-            kill -INT "$recorder"
-            wait "$recorder" || true
+          xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          shot() {
+            xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -skipLaunchSplash YES -homeCandidate "$1" -homeBottom "$2" -AppleLanguages "(tr)" -AppleLocale tr_TR
+            sleep "$4"
+            xcrun simctl io "$id" screenshot screenshots/"$3".png
+          }
+          shot 1 NO warm 40
+          for look in light dark; do
+            xcrun simctl ui "$id" appearance "$look"
+            for n in 1 2 3 4 5; do shot "$n" NO "$n-$look" 7; done
           done
           xcrun simctl ui "$id" appearance light
-          for number in 0 1 2 3; do
-            if [ "$number" = 1 ]; then xcrun simctl ui "$id" appearance dark; fi
-            xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -previewTab "$number" -grid YES
-            sleep 12
-            xcrun simctl io "$id" screenshot screenshots/"$number".png
-          done
+          for n in 1 2 3 4 5; do shot "$n" YES "$n-end" 7; done
       - uses: actions/upload-artifact@v6
         if: always()
         with:
