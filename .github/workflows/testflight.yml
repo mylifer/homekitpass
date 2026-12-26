@@ -40,6 +40,8 @@ jobs:
           sdk=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iOS SDK $sdk"
           test "${sdk%%.*}" -ge 26
+      - name: Apple Ev güncellemesi ve yedek testleri
+        run: bash Scripts/check-products.sh
       - name: İmzala ve App Store Connect'e yükle
         shell: bash
         env:
