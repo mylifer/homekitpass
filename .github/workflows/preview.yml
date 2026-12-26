@@ -30,6 +30,18 @@ jobs:
         timeout-minutes: 4
         run: |
           mkdir screenshots
+          for look in light dark locked; do
+            lock=NO
+            if [ "$look" = locked ]; then lock=YES; else xcrun simctl ui "$id" appearance "$look"; fi
+            xcrun simctl io "$id" recordVideo --codec h264 --force screenshots/opening-"$look".mov &
+            recorder=$!
+            sleep 4
+            xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -lockEnabled "$lock"
+            sleep 12
+            kill -INT "$recorder"
+            wait "$recorder" || true
+          done
+          xcrun simctl ui "$id" appearance light
           for number in 0 1 2 3; do
             if [ "$number" = 1 ]; then xcrun simctl ui "$id" appearance dark; fi
             xcrun simctl launch --terminate-running-process "$id" com.mylifer.homekitpass -previewTab "$number" -grid YES

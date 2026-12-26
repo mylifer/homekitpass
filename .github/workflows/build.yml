@@ -37,5 +37,6 @@ jobs:
           for key in NSHomeKitUsageDescription NSFaceIDUsageDescription NSLocalNetworkUsageDescription; do
             plutil -extract "$key" raw "$app/Info.plist" >/dev/null
           done
+          plutil -extract UILaunchScreen.UIColorName raw "$app/Info.plist" | grep -Fx LaunchBackground
           plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep -Fx _hap._tcp
           find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/HomePass.app/MatterCatalog.json' | grep 'MatterCatalog.json'

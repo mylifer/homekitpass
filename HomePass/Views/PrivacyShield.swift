@@ -92,7 +92,9 @@ struct PrivacyShield: UIViewRepresentable {
         private func render() {
             guard let scene = window?.windowScene else { return }
             let captured = protect && scene.screen.isCaptured
-            guard locked || captured || phase != .active else { removeShield(); return }
+            // Before the first activation the opening already covers everything.
+            let away = phase != .active && LaunchClock.shared.start != nil
+            guard locked || captured || away else { removeShield(); return }
             let needsInteraction = locked || captured
             if shield != nil && interactive == needsInteraction && captured == wasCaptured { return }
             removeShield()
@@ -140,5 +142,6 @@ private struct LockScreen: View {
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemBackground).ignoresSafeArea())
+            .overlay { LaunchCover() }
     }
 }

@@ -13,6 +13,7 @@ struct HomePassApp: App {
         WindowGroup {
             VaultTabs()
                 .modifier(AutomaticBackup())
+                .modifier(LaunchSplash())
                 .background(PrivacyShield())
         }
         .modelContainer(container)

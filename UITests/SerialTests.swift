@@ -5,7 +5,7 @@ final class SerialTests: XCTestCase {
     func testMissingSerial() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-serialFixture", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
+        app.launchArguments = ["-serialFixture", "YES", "-skipLaunchSplash", "YES", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]
         app.launch()
         func tap(_ label: String) {
             let target = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
