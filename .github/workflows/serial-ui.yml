@@ -2,6 +2,9 @@ name: Serial number UI test
 on:
   workflow_dispatch:
     inputs:
+      intel:
+        type: boolean
+        default: false
       modern:
         type: boolean
         default: false
@@ -13,7 +16,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ${{ inputs.modern && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ inputs.intel && 'macos-15-intel' || inputs.modern && 'macos-26' || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
