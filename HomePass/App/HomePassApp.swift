@@ -37,26 +37,13 @@ extension HomePassApp {
             try! container.mainContext.save()
             return container
         }
-        if UserDefaults.standard.integer(forKey: "homeCandidate") > 0 {
-            UserDefaults.standard.set(Date().addingTimeInterval(-3 * 86400).timeIntervalSince1970, forKey: "lastBackup")
-            candidateDevices(container.mainContext)
-            try! container.mainContext.save()
-            return container
-        }
-        for (n, name) in ["Işık şeridi", "Masa lambası", "Akıllı priz", "Hava sensörü", "Kapı zili", "Tavan ışığı"].enumerated() {
-            let item = Accessory(name: name, setupCode: n < 4 ? "111-11-11\(n + 2)" : "",
-                                 category: [AccessoryCategory.lightbulb,.lightbulb,.outlet,.sensor,.videoDoorbell,.lightbulb][n],
-                                 room: ["Salon","Ofis","Ofis","Salon","Giriş","Giriş"][n], isFavorite: n < 3)
-            item.price = Decimal(450 * (n + 1))
-            item.warrantyEnd = n == 1 ? Date().addingTimeInterval(864000) : nil
-            container.mainContext.insert(item)
-        }
+        sampleDevices(container.mainContext)
         try! container.mainContext.save()
         return container
     }
 
-    // Invented devices and codes for the home screen candidates.
-    @MainActor private static func candidateDevices(_ context: ModelContext) {
+    // Invented devices and codes.
+    @MainActor private static func sampleDevices(_ context: ModelContext) {
         typealias Row = (name: String, code: String, category: AccessoryCategory, room: String, maker: String, price: Int, favorite: Bool)
         let rows: [Row] = [
             ("Işık şeridi", "482-16-305", .lightbulb, "Salon", "Nanoleaf", 2490, true),

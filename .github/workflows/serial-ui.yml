@@ -32,12 +32,12 @@ jobs:
           ruby-version: '3.3'
       - run: gem install xcodeproj -v 1.27.0 --no-document
       - run: bash Scripts/serial-ui.sh
-      - if: failure()
+      - if: always()
         run: |
           mkdir -p captures
           xcrun xcresulttool export attachments --path SerialResult.xcresult --output-path captures || true
           find ~/Library/Logs/DiagnosticReports -name 'HomePass*.ips' -exec cp {} captures/ \; || true
-      - if: failure()
+      - if: always()
         uses: actions/upload-artifact@v6
         with:
           name: synthetic-serial-test

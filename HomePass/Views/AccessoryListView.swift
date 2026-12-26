@@ -37,12 +37,7 @@ struct AccessoryListView: View {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         let matching = accessories.filter(filter.includes)
         guard !query.isEmpty else { return matching }
-        let digits = SetupCodeFormatter.digits(query)
-        return matching.filter { a in
-            if !digits.isEmpty && digits == query && SetupCodeFormatter.digits(a.setupCode).contains(digits) { return true }
-            let fields: [String] = [a.homeName ?? "", a.name, a.productName ?? "", a.room, a.manufacturer, a.model, a.effectiveSerial, a.setupCode, a.network ?? "", a.bridge ?? "", a.storeName ?? "", a.macAddress ?? "", a.ipAddress ?? "", a.lifeStage ?? "", a.notes, a.category.displayName]
-            return fields.contains { $0.localizedStandardContains(query) }
-        }
+        return matching.filter { $0.matches(query) }
     }
 
     private var sections: [(room: String, items: [Accessory])] {

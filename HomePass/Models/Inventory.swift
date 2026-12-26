@@ -45,6 +45,14 @@ extension Accessory {
     var maintenanceSoon: Bool { (daysUntil(maintenanceDate) ?? Int.max) <= 7 }
     var deletionDate: Date? { archivedAt.flatMap { Calendar.current.date(byAdding: .day, value: 30, to: $0) } }
 
+    // Digits alone also find a code by any part of it, ignoring its dashes.
+    func matches(_ query: String) -> Bool {
+        let digits = SetupCodeFormatter.digits(query)
+        if !digits.isEmpty && digits == query && SetupCodeFormatter.digits(setupCode).contains(digits) { return true }
+        let fields: [String] = [homeName ?? "", name, productName ?? "", room, manufacturer, model, effectiveSerial, setupCode, network ?? "", bridge ?? "", storeName ?? "", macAddress ?? "", ipAddress ?? "", lifeStage ?? "", notes, category.displayName]
+        return fields.contains { $0.localizedStandardContains(query) }
+    }
+
     func archive() {
         archivedAt = .now
         updatedAt = .now
