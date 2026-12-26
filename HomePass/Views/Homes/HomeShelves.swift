@@ -2,7 +2,7 @@
 import SwiftUI
 
 // 2. Smart groups and lists, after Passwords and Reminders.
-struct HomeLibrary: View {
+struct HomeShelves: View {
     let items: [Accessory]
     @State private var shelf: HomeShelf?
     @State private var search = ""

@@ -28,7 +28,7 @@ struct HomeCandidate: View {
     @ViewBuilder private var screen: some View {
         switch number {
         case 1: HomeTiles(items: items) { mode = .scan }
-        case 2: HomeLibrary(items: items)
+        case 2: HomeShelves(items: items)
         case 3: HomeSummary(items: items) { mode = .scan }
         case 4: HomeToday(items: items, mode: $mode, importing: $importing)
         default: HomePasses(items: items) { mode = .scan }
