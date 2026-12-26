@@ -12,6 +12,7 @@ struct AccessoryDetailView: View {
     @State private var isEditing = false
     @State private var confirmDelete = false
     @State private var copied = false
+    @State private var addingSerial = false
     @State private var copiedSerial = false
     @State private var showCode = false
     @State private var printConfirm = false
@@ -64,7 +65,7 @@ struct AccessoryDetailView: View {
                     }.fixedSize(horizontal: false, vertical: true)
                     Divider()
                     if details.serialNumber.isEmpty {
-                        Button("Seri numarası ekle", systemImage: "barcode.viewfinder") { isEditing = true }
+                        Button("Seri numarası ekle", systemImage: "barcode.viewfinder") { addingSerial = true }
                     } else {
                         HStack {
                             field("Seri numarası", details.serialNumber)
@@ -209,6 +210,10 @@ struct AccessoryDetailView: View {
                 .toolbar { Button("Bitti") { showCode = false } }
             }
             .presentationDetents(accessory.setupPayload == nil ? [.medium, .large] : [.large])
+        }
+        .onAppear { HomeTrace.record(.detail) }
+        .sheet(isPresented: $addingSerial) {
+            SerialEditor(item: accessory)
         }
         .sheet(isPresented: $isEditing) {
             NavigationStack {

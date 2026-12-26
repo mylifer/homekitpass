@@ -221,12 +221,27 @@ private struct Overview: View {
 struct InventoryGroup: View {
     let title: String
     let includes: (Accessory) -> Bool
+    @State private var selectedID: UUID?
     @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var items: [Accessory]
     var body: some View {
         let results = items.filter(includes)
         List(results) { item in
-            NavigationLink { AccessoryDetailView(accessory: item) } label: { AccessoryRow(accessory: item) }
+            Button { selectedID = item.uuid } label: {
+                HStack {
+                    AccessoryRow(accessory: item)
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
         }.navigationTitle(title)
+        // Saving the missing value removes the source row. Keep the destination
+        // anchored to the full collection until the user navigates back.
+        .navigationDestination(item: $selectedID) { id in
+            if let item = items.first(where: { $0.uuid == id }) {
+                AccessoryDetailView(accessory: item)
+            } else {
+                ContentUnavailableView("Kayıt bulunamadı", systemImage: "archivebox")
+            }
+        }
         .overlay { if results.isEmpty { ContentUnavailableView("Kayıt yok", systemImage: "checkmark.circle") } }
     }
 }

@@ -13,7 +13,6 @@ struct AccessoryFormView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var searching = false
-    @StateObject private var linkedHome = HomeLibrary()
     @State private var pickingHome = false
     @State private var scanning = false
     @State private var scanningSerial = false
@@ -178,16 +177,6 @@ struct AccessoryFormView: View {
                 if !item.vendor.isEmpty { draft.manufacturer = item.vendor }
                 if draft.category == .unknown && draft.setupPayload == nil { draft.category = item.category }
             }
-        }
-        .task(id: draft.homeAccessoryID) {
-            if let id = draft.homeAccessoryID, draft.serialNumber.isEmpty { linkedHome.start(only: id) }
-            else { linkedHome.stop() }
-        }
-        .onDisappear { linkedHome.stop() }
-        .onReceive(linkedHome.$devices) { devices in
-            guard draft.serialNumber.isEmpty, let id = draft.homeAccessoryID,
-                  let device = devices.first(where: { $0.id == id }), !device.serial.isEmpty else { return }
-            draft.serialNumber = device.serial
         }
         .sheet(isPresented: $pickingHome) {
             HomePicker(current: draft.homeAccessoryID) { device in

@@ -9,15 +9,13 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     @Published var denied = false
     private var manager: HMHomeManager?
 
-    private var target: UUID?
-    func start(only id: UUID? = nil) {
-        if manager != nil, target == id { return }
+    func start() {
+        guard manager == nil else { return }
         stop()
         loaded = false
         devices = []
         denied = false
         HomeTrace.record(.opening)
-        target = id
         let manager = HMHomeManager()
         self.manager = manager
         manager.delegate = self
@@ -26,7 +24,6 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     func stop() {
         manager?.delegate = nil
         manager = nil
-        target = nil
         // Do not tear down SwiftUI list contents mid-dismissal.
     }
 
@@ -64,7 +61,7 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
         for home in manager.homes {
             for device in home.accessories {
                 let id = device.uniqueIdentifier
-                guard (target == nil || target == id), seen.insert(id).inserted else { continue }
+                guard seen.insert(id).inserted else { continue }
                 let field = device.services.first { $0.serviceType == HMServiceTypeAccessoryInformation }?
                     .characteristics.first { $0.characteristicType == HMCharacteristicTypeSerialNumber }
                 // Snapshot only. Active reads on the deprecated serial characteristic

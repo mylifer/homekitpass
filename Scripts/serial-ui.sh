@@ -19,4 +19,4 @@ RUBY
 id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,group in json.load(sys.stdin)["devices"].items() if "iOS-26" in k for d in group if "iPhone" in d["name"]))')
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b
-xcodebuild test -project HomePass.xcodeproj -scheme SerialUITests -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO -resultBundlePath SerialResult.xcresult SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY'
+xcodebuild test -project HomePass.xcodeproj -scheme SerialUITests -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO -only-testing:SerialUITests -resultBundlePath SerialResult.xcresult SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY'

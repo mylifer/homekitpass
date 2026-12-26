@@ -2,6 +2,9 @@ import Foundation
 
 /// Operation milestones only. No device names, identifiers, credentials or error text.
 enum HomeTrace: String {
+    case detail = "Cihaz ayrıntıları açıldı"
+    case serialEditor = "Seri numarası girişi açıldı"
+    case serialSaved = "Seri numarası kaydedildi"
     case opening = "Ev bağlantısı başlatıldı"
     case reading = "Cihaz bilgileri okunuyor"
     case ready = "Cihaz listesi hazır"
