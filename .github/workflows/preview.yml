@@ -5,7 +5,7 @@ permissions:
 jobs:
   preview:
     runs-on: macos-26
-    timeout-minutes: 18
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,7 +27,7 @@ jobs:
         run: |
           xcrun simctl install "$id" /tmp/preview/Build/Products/Debug-iphonesimulator/HomePass.app
       - name: Capture synthetic inventory
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
           mkdir screenshots
           for look in light dark locked; do
