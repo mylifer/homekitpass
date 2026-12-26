@@ -22,6 +22,7 @@ struct SettingsView: View {
     @State private var submitted = false
     @State private var busy = false
     @State private var confirmPlain = false
+    @AppStorage(HomeTrace.key) private var history = ""
     @State private var exportedAt = Date()
 
     private var appVersion: String {
@@ -72,6 +73,13 @@ struct SettingsView: View {
                     Text("Yedekleme")
                 } footer: {
                     Text("Parolalı yedek aktif kayıtları, kodları ve fotoğrafları birlikte korur. Son silinenler yedeğe dahil edilmez. Parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
+                }
+
+                if !history.isEmpty {
+                    Section("Son işlemler") {
+                        Text(history).font(.caption.monospacedDigit()).textSelection(.enabled)
+                        Button("Geçmişi temizle") { history = "" }
+                    }
                 }
 
                 Section("Hakkında") {

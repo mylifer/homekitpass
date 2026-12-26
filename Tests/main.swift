@@ -265,8 +265,10 @@ func checkHomeRefresh() throws {
     }
     try context.save()
     for _ in 0..<3 {
-        HomeRefresh.apply(devices + devices, to: rows)
-        try context.save()
+        try context.transaction {
+            HomeRefresh.apply(devices + devices, to: rows)
+        }
+        precondition(!context.hasChanges)
     }
     precondition(rows[0].serialNumber == "manual" && rows[1].name == "Before")
     precondition(rows[2].effectiveSerial.isEmpty && rows[3].effectiveSerial == "SN-3")

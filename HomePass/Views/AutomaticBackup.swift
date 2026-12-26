@@ -67,10 +67,15 @@ struct AutomaticBackup: ViewModifier {
             running = true
             defer { running = false }
             do {
+                HomeTrace.record(.backup)
                 let json = try BackupService.exportData(items)
                 try await Task.detached(priority: .utility) { try BackupFolder.write(json, bookmark: destination) }.value
+                HomeTrace.record(.backedUp)
                 if destination == bookmark { last = snapshot.timeIntervalSince1970; failed = false }
-            } catch { if destination == bookmark { failed = true } }
+            } catch {
+                HomeTrace.record(.backupFailed)
+                if destination == bookmark { failed = true }
+            }
         }
     }
 }

@@ -10,14 +10,13 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     private var manager: HMHomeManager?
 
     private var target: UUID?
-    private var session = UUID()
-    private var queue: [(UUID, HMCharacteristic)] = []
-    private var active: UUID?
-    private var attempted = Set<UUID>()
-
     func start(only id: UUID? = nil) {
         if manager != nil, target == id { return }
         stop()
+        loaded = false
+        devices = []
+        denied = false
+        HomeTrace.record(.opening)
         target = id
         let manager = HMHomeManager()
         self.manager = manager
@@ -25,15 +24,10 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     }
 
     func stop() {
-        session = UUID()
         manager?.delegate = nil
         manager = nil
-        queue.removeAll()
-        attempted.removeAll()
-        active = nil
-        devices = []
-        loaded = false
-        denied = false
+        target = nil
+        // Do not tear down SwiftUI list contents mid-dismissal.
     }
 
     nonisolated func homeManager(_ manager: HMHomeManager, didUpdate status: HMHomeManagerAuthorizationStatus) {
@@ -48,10 +42,6 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
         let status = manager.authorizationStatus
         denied = status.contains(.restricted) || (status.contains(.determined) && !status.contains(.authorized))
         if denied {
-            session = UUID()
-            active = nil
-            attempted.removeAll()
-            queue.removeAll()
             devices = []
             loaded = false
         }
@@ -68,7 +58,7 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     private func reload(_ manager: HMHomeManager) {
         checkAccess(manager)
         guard !denied else { return }
-        queue.removeAll()
+        HomeTrace.record(.reading)
         var snapshot = [HomeDevice]()
         var seen = Set<UUID>()
         for home in manager.homes {
@@ -77,11 +67,9 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
                 guard (target == nil || target == id), seen.insert(id).inserted else { continue }
                 let field = device.services.first { $0.serviceType == HMServiceTypeAccessoryInformation }?
                     .characteristics.first { $0.characteristicType == HMCharacteristicTypeSerialNumber }
+                // Snapshot only. Active reads on the deprecated serial characteristic
+                // can outlive the picker. Never issue a request to the accessory.
                 let serial = SerialReader.homeValue(field?.value)
-                if serial.isEmpty, let field, device.isReachable, !attempted.contains(id),
-                   field.properties.contains(HMCharacteristicPropertyReadable) {
-                    queue.append((id, field))
-                }
                 let battery = device.services.lazy.flatMap { $0.characteristics }.first {
                     $0.characteristicType == HMCharacteristicTypeBatteryLevel
                 }
@@ -95,36 +83,7 @@ final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
         }
         devices = snapshot.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         loaded = true
-        readNext()
-    }
-
-    // HomeKit controls the callback queue. Hop before touching observable state.
-    private nonisolated static func completion(_ library: HomeLibrary, session: UUID, id: UUID,
-                                               field: HMCharacteristic) -> (Error?) -> Void {
-        { [weak library, weak field] error in
-            let succeeded = error == nil
-            Task { @MainActor in
-                guard let library, library.session == session, library.active == id, !library.denied else { return }
-                library.active = nil
-                if succeeded, let field {
-                    let value = SerialReader.homeValue(field.value)
-                    if !value.isEmpty, let index = library.devices.firstIndex(where: { $0.id == id }),
-                       library.devices[index].serial.isEmpty {
-                        var updated = library.devices
-                        updated[index].serial = value
-                        library.devices = updated
-                    }
-                }
-                library.readNext()
-            }
-        }
-    }
-
-    private func readNext() {
-        guard !denied, active == nil, let (id, field) = queue.popLast() else { return }
-        active = id
-        attempted.insert(id)
-        field.readValue(completionHandler: Self.completion(self, session: session, id: id, field: field))
+        HomeTrace.record(.ready)
     }
 
     private static func category(_ type: String) -> AccessoryCategory {
@@ -159,6 +118,7 @@ struct HomePicker: View {
     @State private var search = ""
     @State private var confirmingRefresh = false
     @State private var failed = false
+    @State private var saved = false
 
     private var visible: [HomeDevice] {
         library.devices.filter { device in
@@ -174,7 +134,15 @@ struct HomePicker: View {
     var body: some View {
         NavigationStack {
             Group {
-                if library.denied {
+                if saved {
+                    ContentUnavailableView {
+                        Label("Bağlı kayıtlar güncellendi", systemImage: "checkmark.circle")
+                    } description: {
+                        Text("Apple Ev’in sunduğu bilgiler kaydedildi. Mevcut seri numaraları korundu.")
+                    } actions: {
+                        Button("Tamam") { dismiss() }.buttonStyle(.borderedProminent)
+                    }
+                } else if library.denied {
                     ContentUnavailableView {
                         Label("Ev erişimi kapalı", systemImage: "house")
                     } description: {
@@ -193,15 +161,18 @@ struct HomePicker: View {
             .navigationTitle("Apple Ev")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-                if onPick == nil {
+                if !saved { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+                if onPick == nil && !saved {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Ekle (\(selected.count))", action: add).disabled(selected.isEmpty || library.denied)
                     }
                 }
             }
             .task { library.start() }
-            .onDisappear { library.stop() }
+            .onDisappear {
+                library.stop()
+                if saved { HomeTrace.record(.closed) }
+            }
             .confirmationDialog("Bağlı kayıtlar güncellensin mi?", isPresented: $confirmingRefresh, titleVisibility: .visible) {
                 Button("Apple Ev’den güncelle") { refreshLinks() }
             } message: {
@@ -266,9 +237,20 @@ struct HomePicker: View {
     private func refreshLinks() {
         guard library.loaded, !library.denied else { return }
         let snapshot = visible
-        HomeRefresh.apply(snapshot, to: accessories)
-        do { try context.save(); dismiss() }
-        catch { context.rollback(); failed = true }
+        HomeTrace.record(.updating)
+        library.stop()
+        do {
+            try context.transaction {
+                HomeRefresh.apply(snapshot, to: accessories)
+                HomeTrace.record(.saving)
+            }
+            HomeTrace.record(.saved)
+            saved = true
+        } catch {
+            HomeTrace.record(.failed)
+            library.start()
+            failed = true
+        }
     }
 
     private func add() {

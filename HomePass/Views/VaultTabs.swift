@@ -24,6 +24,9 @@ struct VaultTabs: View {
             SettingsView(embedded: true).tabItem { Label("Ayarlar", systemImage: "gearshape.fill") }.tag(3)
         }
         .sensoryFeedback(.selection, trigger: tab)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            HomeTrace.record(.memory)
+        }
         .onChange(of: openScanner, initial: true) { _, scan in
             guard scan else { return }
             openScanner = false
