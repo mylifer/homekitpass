@@ -180,8 +180,10 @@ struct AccessoryFormView: View {
             }
         }
         .task(id: draft.homeAccessoryID) {
-            if draft.homeAccessoryID != nil && draft.serialNumber.isEmpty { linkedHome.start() }
+            if let id = draft.homeAccessoryID, draft.serialNumber.isEmpty { linkedHome.start(only: id) }
+            else { linkedHome.stop() }
         }
+        .onDisappear { linkedHome.stop() }
         .onReceive(linkedHome.$devices) { devices in
             guard draft.serialNumber.isEmpty, let id = draft.homeAccessoryID,
                   let device = devices.first(where: { $0.id == id }), !device.serial.isEmpty else { return }

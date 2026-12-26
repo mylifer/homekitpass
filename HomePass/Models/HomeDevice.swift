@@ -53,3 +53,33 @@ extension AccessoryDraft {
         }
     }
 }
+
+enum HomeRefresh {
+    // Match a fixed snapshot before updating SwiftData. Never fault in photos or receipts.
+    static func apply(_ devices: [HomeDevice], to items: [Accessory]) {
+        var links = [UUID: Accessory]()
+        for item in items where item.archivedAt == nil {
+            if let id = item.homeAccessoryID, links[id] == nil { links[id] = item }
+        }
+        for device in devices {
+            guard let item = links.removeValue(forKey: device.id) else { continue }
+            var draft = AccessoryDraft()
+            draft.manufacturer = item.manufacturer
+            draft.model = item.model
+            draft.productName = item.productName ?? ""
+            draft.link(device, refresh: true)
+            if !device.name.isEmpty && item.name != device.name { item.name = device.name }
+            if item.homeName != device.home { item.homeName = device.home }
+            if item.room != device.room { item.room = device.room }
+            if !device.firmware.isEmpty && item.firmware != device.firmware { item.firmware = device.firmware }
+            if item.online != device.reachable { item.online = device.reachable }
+            if let percent = device.battery, item.batteryLevel != percent { item.batteryLevel = percent }
+            if !device.serial.isEmpty && item.effectiveSerial.isEmpty { item.serialNumber = device.serial }
+            if item.model != draft.model { item.model = draft.model }
+            if (item.productName ?? "") != draft.productName { item.productName = draft.productName }
+            if item.manufacturer != draft.manufacturer { item.manufacturer = draft.manufacturer }
+            item.checkedAt = draft.checkedAt
+            item.updatedAt = .now
+        }
+    }
+}

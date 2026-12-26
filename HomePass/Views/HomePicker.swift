@@ -3,64 +3,128 @@ import SwiftData
 import SwiftUI
 
 @MainActor
-final class HomeLibrary: NSObject, ObservableObject, @preconcurrency HMHomeManagerDelegate {
+final class HomeLibrary: NSObject, ObservableObject, HMHomeManagerDelegate {
     @Published var devices: [HomeDevice] = []
     @Published var loaded = false
     @Published var denied = false
     private var manager: HMHomeManager?
 
-    func start() {
-        guard manager == nil else { return }
+    private var target: UUID?
+    private var session = UUID()
+    private var queue: [(UUID, HMCharacteristic)] = []
+    private var active: UUID?
+    private var attempted = Set<UUID>()
+
+    func start(only id: UUID? = nil) {
+        if manager != nil, target == id { return }
+        stop()
+        target = id
         let manager = HMHomeManager()
         self.manager = manager
         manager.delegate = self
     }
 
-    func homeManager(_ manager: HMHomeManager, didUpdate status: HMHomeManagerAuthorizationStatus) {
-        denied = status.contains(.restricted) || (status.contains(.determined) && !status.contains(.authorized))
+    func stop() {
+        session = UUID()
+        manager?.delegate = nil
+        manager = nil
+        queue.removeAll()
+        attempted.removeAll()
+        active = nil
+        devices = []
+        loaded = false
+        denied = false
     }
 
-    static func serialField(_ device: HMAccessory) -> HMCharacteristic? {
-        device.services.first { $0.serviceType == HMServiceTypeAccessoryInformation }?
-            .characteristics.first { $0.characteristicType == HMCharacteristicTypeSerialNumber }
-    }
-
-    private var pendingReads = Set<UUID>()
-
-    private func serial(for device: HMAccessory) -> String {
-        guard let field = Self.serialField(device) else { return "" }
-        let cached = SerialReader.homeValue(field.value)
-        let id = device.uniqueIdentifier
-        if cached.isEmpty, device.isReachable, field.properties.contains(HMCharacteristicPropertyReadable),
-           pendingReads.insert(id).inserted {
-            field.readValue { [weak self] error in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.pendingReads.remove(id)
-                    guard error == nil, !self.denied,
-                          let index = self.devices.firstIndex(where: { $0.id == id }) else { return }
-                    self.devices[index].serial = SerialReader.homeValue(field.value)
-                }
-            }
+    nonisolated func homeManager(_ manager: HMHomeManager, didUpdate status: HMHomeManagerAuthorizationStatus) {
+        let source = ObjectIdentifier(manager)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.manager, ObjectIdentifier(current) == source else { return }
+            self.checkAccess(current)
         }
-        return cached
     }
 
-    func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
-        denied = manager.authorizationStatus.contains(.restricted) || (manager.authorizationStatus.contains(.determined) && !manager.authorizationStatus.contains(.authorized))
-        devices = manager.homes.flatMap { home in
-            home.accessories.map { device in
-                let battery = device.services.flatMap { $0.characteristics }.first {
+    private func checkAccess(_ manager: HMHomeManager) {
+        let status = manager.authorizationStatus
+        denied = status.contains(.restricted) || (status.contains(.determined) && !status.contains(.authorized))
+        if denied {
+            session = UUID()
+            active = nil
+            attempted.removeAll()
+            queue.removeAll()
+            devices = []
+            loaded = false
+        }
+    }
+
+    nonisolated func homeManagerDidUpdateHomes(_ manager: HMHomeManager) {
+        let source = ObjectIdentifier(manager)
+        Task { @MainActor [weak self] in
+            guard let self, let current = self.manager, ObjectIdentifier(current) == source else { return }
+            self.reload(current)
+        }
+    }
+
+    private func reload(_ manager: HMHomeManager) {
+        checkAccess(manager)
+        guard !denied else { return }
+        queue.removeAll()
+        var snapshot = [HomeDevice]()
+        var seen = Set<UUID>()
+        for home in manager.homes {
+            for device in home.accessories {
+                let id = device.uniqueIdentifier
+                guard (target == nil || target == id), seen.insert(id).inserted else { continue }
+                let field = device.services.first { $0.serviceType == HMServiceTypeAccessoryInformation }?
+                    .characteristics.first { $0.characteristicType == HMCharacteristicTypeSerialNumber }
+                let serial = SerialReader.homeValue(field?.value)
+                if serial.isEmpty, let field, device.isReachable, !attempted.contains(id),
+                   field.properties.contains(HMCharacteristicPropertyReadable) {
+                    queue.append((id, field))
+                }
+                let battery = device.services.lazy.flatMap { $0.characteristics }.first {
                     $0.characteristicType == HMCharacteristicTypeBatteryLevel
                 }
                 let percent = (battery?.value as? NSNumber)?.intValue
-                return HomeDevice(id: device.uniqueIdentifier, home: home.name, name: device.name,
-                                  room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
-                                  model: device.model ?? "", serial: serial(for: device), firmware: device.firmwareVersion ?? "",
-                                  category: Self.category(device.category.categoryType), reachable: device.isReachable, battery: percent.flatMap { (0...100).contains($0) ? $0 : nil })
+                snapshot.append(HomeDevice(id: id, home: home.name, name: device.name,
+                    room: device.room?.name ?? "", manufacturer: device.manufacturer ?? "",
+                    model: device.model ?? "", serial: serial, firmware: device.firmwareVersion ?? "",
+                    category: Self.category(device.category.categoryType), reachable: device.isReachable,
+                    battery: percent.flatMap { (0...100).contains($0) ? $0 : nil }))
             }
-        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        devices = snapshot.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         loaded = true
+        readNext()
+    }
+
+    // HomeKit controls the callback queue. Hop before touching observable state.
+    private nonisolated static func completion(_ library: HomeLibrary, session: UUID, id: UUID,
+                                               field: HMCharacteristic) -> (Error?) -> Void {
+        { [weak library, weak field] error in
+            let succeeded = error == nil
+            Task { @MainActor in
+                guard let library, library.session == session, library.active == id, !library.denied else { return }
+                library.active = nil
+                if succeeded, let field {
+                    let value = SerialReader.homeValue(field.value)
+                    if !value.isEmpty, let index = library.devices.firstIndex(where: { $0.id == id }),
+                       library.devices[index].serial.isEmpty {
+                        var updated = library.devices
+                        updated[index].serial = value
+                        library.devices = updated
+                    }
+                }
+                library.readNext()
+            }
+        }
+    }
+
+    private func readNext() {
+        guard !denied, active == nil, let (id, field) = queue.popLast() else { return }
+        active = id
+        attempted.insert(id)
+        field.readValue(completionHandler: Self.completion(self, session: session, id: id, field: field))
     }
 
     private static func category(_ type: String) -> AccessoryCategory {
@@ -137,6 +201,7 @@ struct HomePicker: View {
                 }
             }
             .task { library.start() }
+            .onDisappear { library.stop() }
             .confirmationDialog("Bağlı kayıtlar güncellensin mi?", isPresented: $confirmingRefresh, titleVisibility: .visible) {
                 Button("Apple Ev’den güncelle") { refreshLinks() }
             } message: {
@@ -199,23 +264,9 @@ struct HomePicker: View {
     }
 
     private func refreshLinks() {
-        for device in visible {
-            guard let item = accessories.first(where: { $0.homeAccessoryID == device.id }) else { continue }
-            var draft = AccessoryDraft(accessory: item)
-            draft.link(device, refresh: true)
-            item.name = draft.name
-            item.homeName = draft.homeName
-            item.room = draft.room
-            item.firmware = draft.firmware
-            item.online = draft.online
-            item.checkedAt = draft.checkedAt
-            item.batteryLevel = draft.batteryLevel
-            if item.effectiveSerial.isEmpty && !device.serial.isEmpty { item.serialNumber = device.serial }
-            item.model = draft.model
-            item.productName = draft.productName
-            item.manufacturer = draft.manufacturer
-            item.updatedAt = Date()
-        }
+        guard library.loaded, !library.denied else { return }
+        let snapshot = visible
+        HomeRefresh.apply(snapshot, to: accessories)
         do { try context.save(); dismiss() }
         catch { context.rollback(); failed = true }
     }

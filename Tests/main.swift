@@ -241,3 +241,40 @@ precondition(SerialReader.screenRows([("Seri Numarası", labelBox), ("8C86DD7255
 precondition(SerialReader.screenRows([("Serial Number", labelBox), ("OTHER", valueBox.offsetBy(dx: 0, dy: 20))]).isEmpty)
 precondition(SerialReader.screenRows([("MAC", labelBox), ("123456", valueBox)]).isEmpty)
 print("HomeKit setup hash and settings screenshot checks OK")
+
+func checkHomeRefresh() throws {
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try ModelContainer(for: Accessory.self, configurations: config)
+    let context = ModelContext(container)
+    let photo = Data(repeating: 42, count: 8192)
+    var rows: [Accessory] = []
+    var devices: [HomeDevice] = []
+    for n in 0..<150 {
+        let row = Accessory(name: "Before", setupCode: "123-45-678")
+        let id = UUID()
+        row.homeAccessoryID = id
+        row.attachment = photo
+        row.notes = "Keep"
+        if n == 0 { row.serialNumber = "manual" }
+        if n == 1 { row.archivedAt = .now }
+        context.insert(row)
+        rows.append(row)
+        devices.append(HomeDevice(id: id, home: "Home", name: "Light", room: "Room",
+            manufacturer: "Test", model: "L930", serial: n == 2 ? "" : "SN-\(n)",
+            firmware: "1", category: .lightbulb, reachable: true))
+    }
+    try context.save()
+    for _ in 0..<3 {
+        HomeRefresh.apply(devices + devices, to: rows)
+        try context.save()
+    }
+    precondition(rows[0].serialNumber == "manual" && rows[1].name == "Before")
+    precondition(rows[2].effectiveSerial.isEmpty && rows[3].effectiveSerial == "SN-3")
+    precondition(rows.allSatisfy { $0.attachment == photo && $0.notes == "Keep" && $0.setupCode == "123-45-678" })
+    precondition(tryCount(context) == 150)
+}
+func tryCount(_ context: ModelContext) -> Int {
+    (try? context.fetchCount(FetchDescriptor<Accessory>())) ?? -1
+}
+try checkHomeRefresh()
+print("Repeated 150-device Home refresh OK")
