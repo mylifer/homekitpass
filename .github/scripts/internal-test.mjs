@@ -26,6 +26,21 @@ async function apple(path, method = 'GET', data) {
   return result.data;
 }
 
+// TestFlight shows this name. A refusal, such as a taken name, must not hold back the build.
+if (process.env.APP_NAME) {
+  try {
+    for (const info of await apple('apps/' + app + '/appInfos')) {
+      for (const { id, attributes } of await apple('appInfos/' + info.id + '/appInfoLocalizations')) {
+        if (attributes.name === process.env.APP_NAME) continue;
+        await apple('appInfoLocalizations/' + id, 'PATCH', {
+          type: 'appInfoLocalizations', id, attributes: { name: process.env.APP_NAME }
+        });
+        console.log('NAME', attributes.locale, attributes.name, '->', process.env.APP_NAME);
+      }
+    }
+  } catch (error) { console.log('NAME error', error.message); }
+}
+
 const groups = (await apple('apps/' + app + '/betaGroups?limit=200')).filter(g =>
   g.attributes.isInternalGroup && g.attributes.name === 'HomeKitPass Internal');
 if (groups.length !== 1) throw Error('Internal group not uniquely identified');

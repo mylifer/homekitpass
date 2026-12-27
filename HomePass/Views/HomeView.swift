@@ -26,7 +26,7 @@ struct HomeView: View {
                                     prompt: "Cihaz, oda veya kod")
                 }
             }
-            .navigationTitle("HomePass")
+            .navigationTitle("Pinhane")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar { ToolbarItem(placement: .primaryAction) { addMenu } }
             .navigationDestination(for: HomeShelf.self) { shelf in

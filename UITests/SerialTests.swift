@@ -56,9 +56,9 @@ final class SerialTests: XCTestCase {
             target.tap()
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 8), title)
             app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["HomePass"].waitForExistence(timeout: 8))
+            XCTAssertTrue(app.navigationBars["Pinhane"].waitForExistence(timeout: 8))
         }
-        XCTAssertTrue(app.navigationBars["HomePass"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Pinhane"].waitForExistence(timeout: 30))
         keep("ana-sayfa")
         open("Kodu eksik", title: "Kodu eksik")
         let search = app.searchFields.firstMatch
@@ -160,7 +160,7 @@ final class SerialTests: XCTestCase {
         app.buttons["Kodu göster"].tap()
         XCTAssertTrue(app.staticTexts["907-31-564"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["HomePass"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["Pinhane"].waitForExistence(timeout: 8))
     }
 
     // A backup needs no password unless one is asked for.

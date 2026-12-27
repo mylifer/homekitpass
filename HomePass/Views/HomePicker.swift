@@ -143,7 +143,7 @@ struct HomePicker: View {
                     ContentUnavailableView {
                         Label("Ev erişimi kapalı", systemImage: "house")
                     } description: {
-                        Text("Ayarlar → Gizlilik ve Güvenlik → HomeKit bölümünden HomePass’e izin verin.")
+                        Text("Ayarlar → Gizlilik ve Güvenlik → HomeKit bölümünden Pinhane’ye izin verin.")
                     } actions: {
                         Button("Ayarları aç") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
                     }

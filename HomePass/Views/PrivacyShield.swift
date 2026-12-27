@@ -6,7 +6,7 @@ enum OwnerCheck {
         let context = LAContext()
         do {
             return try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                localizedReason: "HomePass’teki kurulum bilgilerine erişmek için kimliğini doğrula.")
+                localizedReason: "Pinhane’deki kurulum bilgilerine erişmek için kimliğini doğrula.")
         } catch { return false }
     }
 }
@@ -128,7 +128,7 @@ private struct LockScreen: View {
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(Color.accentColor)
-            Text("HomePass").font(.title.bold())
+            Text("Pinhane").font(.title.bold())
             if locked {
                 Button("Kilidi aç") {
                     checking = true

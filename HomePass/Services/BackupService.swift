@@ -195,7 +195,7 @@ enum BackupService {
     static var defaultFileName: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        return "HomePass-Yedek-\(formatter.string(from: Date()))"
+        return "Pinhane-Yedek-\(formatter.string(from: Date()))"
     }
 }
 

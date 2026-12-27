@@ -193,7 +193,7 @@ struct InventoryReport: View {
                 }
             }
         }.navigationTitle("Envanter")
-        .fileExporter(isPresented: $export, document: document, contentType: .pdf, defaultFilename: "HomePass-Envanter") { result in
+        .fileExporter(isPresented: $export, document: document, contentType: .pdf, defaultFilename: "Pinhane-Envanter") { result in
             if case .failure = result { failed = true }
             document = nil
         }
@@ -230,7 +230,7 @@ enum InventoryPDF {
             for (index,item) in items.sorted(by: { $0.roomTitle < $1.roomTitle }).enumerated() {
                 if index % 10 == 0 {
                     context.beginPage()
-                    line("HomePass  /  Envanter", 32, 21, bold: true)
+                    line("Pinhane  /  Envanter", 32, 21, bold: true)
                     line(Date.now.formatted(date: .abbreviated,time: .omitted) + "    ·    \(index / 10 + 1)", 64, 11)
                 }
                 let y = CGFloat(100 + (index % 10) * 71)

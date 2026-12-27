@@ -60,7 +60,7 @@ struct ScannerView: View {
             case .denied:
                 unavailable(
                     title: "Kamera izni yok",
-                    message: "Kodu taramak için Ayarlar > HomePass > Kamera iznini açın ya da fotoğraftan seçin."
+                    message: "Kodu taramak için Ayarlar > Pinhane > Kamera iznini açın ya da fotoğraftan seçin."
                 )
             case .unsupported:
                 unavailable(

@@ -6,6 +6,10 @@ on:
         description: "1.0 iOS build using only system encryption"
         required: true
         type: string
+      app_name:
+        description: "New App Store Connect name; empty keeps the current one"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency: testflight
@@ -22,6 +26,7 @@ jobs:
       - name: Verify and distribute to HomeKitPass Internal
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          APP_NAME: ${{ inputs.app_name }}
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
