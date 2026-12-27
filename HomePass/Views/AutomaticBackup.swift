@@ -133,8 +133,10 @@ struct BackupOptions: View {
         .navigationTitle("Otomatik yedek")
         .fileImporter(isPresented: $selecting, allowedContentTypes: [.folder]) { result in
             do {
-                bookmark = try BackupFolder.configure(result.get(), password: protect ? password : nil)
+                let folder = try BackupFolder.configure(result.get(), password: protect ? password : nil)
+                // First, because a new folder starts the backup.
                 plain = !protect
+                bookmark = folder
                 password = ""
                 repeatPassword = ""
             } catch { self.error = true }
