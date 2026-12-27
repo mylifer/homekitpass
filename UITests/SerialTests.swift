@@ -25,6 +25,8 @@ final class SerialTests: XCTestCase {
         for _ in 0..<3 where !field.isHittable { app.swipeUp() }
         field.tap()
         field.typeText("TEST1234")
+        // A stalled simulator can deliver the tap on save before the last letters.
+        wait(for: [expectation(for: NSPredicate(format: "value == 'TEST1234'"), evaluatedWith: field)], timeout: 30)
         app.buttons["Kaydet"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Kayıt yok"].firstMatch.waitForExistence(timeout: 8))
         app.navigationBars.buttons.firstMatch.tap()
