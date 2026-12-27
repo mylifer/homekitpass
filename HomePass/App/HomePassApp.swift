@@ -16,6 +16,9 @@ struct HomePassApp: App {
                 .modifier(AutomaticBackup())
                 .modifier(LaunchSplash())
                 .background(PrivacyShield())
+                #if PREVIEW_INVENTORY && targetEnvironment(simulator)
+                .preferredColorScheme(UserDefaults.standard.bool(forKey: "previewDark") ? .dark : nil)
+                #endif
         }
         .modelContainer(container)
     }
@@ -38,7 +41,13 @@ extension HomePassApp {
             try! container.mainContext.save()
             return container
         }
-        sampleDevices(container.mainContext)
+        if UserDefaults.standard.bool(forKey: "longNames") {
+            let leak = Accessory(name: "KLIPPBOK water leak sensor", setupCode: "1234-567-8901", setupPayload: "MT:ORNEK12345678901",
+                                 ecosystem: .matter, manufacturer: "IKEA of Sweden", model: "E2493")
+            let strip = Accessory(name: "Tapo Smart Light Strip, Multicolor", setupCode: "123-45-678", category: .lightbulb,
+                                  manufacturer: "Big Field Global PTE. Ltd.", model: "L930")
+            for item in [leak, strip] { container.mainContext.insert(item) }
+        } else { sampleDevices(container.mainContext) }
         try! container.mainContext.save()
         return container
     }

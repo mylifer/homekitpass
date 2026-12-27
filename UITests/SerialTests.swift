@@ -185,4 +185,25 @@ final class SerialTests: XCTestCase {
                       || app.buttons["Kaydet"].exists || app.buttons["Taşı"].exists || app.buttons["Save"].exists)
         keep("kaydet", app)
     }
+
+    // Real product names, one of them saved before its type was known.
+    @MainActor
+    func testCards() {
+        for dark in [false, true] {
+            let app = start(["-longNames", "YES", "-previewDark", dark ? "YES" : "NO"])
+            let all = app.buttons["Tümü, 2 kayıt"]
+            XCTAssertTrue(all.waitForExistence(timeout: 30))
+            all.tap()
+            let qr = app.buttons["KLIPPBOK water leak sensor QR kodu"]
+            XCTAssertTrue(qr.waitForExistence(timeout: 10))
+            sleep(2)
+            keep(dark ? "kart-karanlik" : "kart-aydinlik", app)
+            qr.tap()
+            XCTAssertTrue(app.buttons["Bitti"].waitForExistence(timeout: 8))
+            sleep(1)
+            keep(dark ? "qr-karanlik" : "qr-aydinlik", app)
+            app.buttons["Bitti"].tap()
+            app.terminate()
+        }
+    }
 }

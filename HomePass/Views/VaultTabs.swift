@@ -80,48 +80,7 @@ struct ProductImage: View {
             Image(uiImage: image).resizable().scaledToFill()
                 .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.28))
         } else {
-            CategoryIcon(category: item.category, size: size)
+            CategoryIcon(symbol: item.symbolName, size: size)
         }
     }
-}
-
-struct InventoryGroup: View {
-    let title: String
-    var editSerial = false
-    let includes: (Accessory) -> Bool
-    @State private var serialItem: Accessory?
-    @State private var selectedID: UUID?
-    @Query(filter: #Predicate<Accessory> { $0.archivedAt == nil }, sort: \Accessory.name) private var items: [Accessory]
-    var body: some View {
-        let results = items.filter(includes)
-        List(results) { item in
-            Button {
-                if editSerial { serialItem = item }
-                else { selectedID = item.uuid }
-            } label: {
-                HStack {
-                    AccessoryRow(accessory: item, copies: false)
-                    if copies(item) { Color.clear.frame(width: 44, height: 44) }
-                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            // Beside the row's button, not inside it, so each keeps its own tap.
-            .overlay(alignment: .trailing) {
-                if copies(item) { CopyCodeButton(accessory: item).padding(.trailing, 18) }
-            }
-        }.navigationTitle(title)
-        .sheet(item: $serialItem) { item in SerialEditor(item: item) }
-        // Saving the missing value removes the source row. Keep the destination
-        // anchored to the full collection until the user navigates back.
-        .navigationDestination(item: $selectedID) { id in
-            if let item = items.first(where: { $0.uuid == id }) {
-                AccessoryDetailView(accessory: item)
-            } else {
-                ContentUnavailableView("Kayıt bulunamadı", systemImage: "archivebox")
-            }
-        }
-        .overlay { if results.isEmpty { ContentUnavailableView("Kayıt yok", systemImage: "checkmark.circle") } }
-    }
-
-    private func copies(_ item: Accessory) -> Bool { !editSerial && !item.setupCode.isEmpty }
 }

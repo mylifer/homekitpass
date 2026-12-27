@@ -33,7 +33,7 @@ struct AccessoryDetailView: View {
                 VStack(spacing: 6) {
                     ProductImage(item: accessory, size: 88).padding(.bottom, 6)
                     Text(accessory.displayName).font(.title2.bold())
-                    Text([accessory.category == .unknown ? "" : accessory.category.displayName, accessory.room]
+                    Text([accessory.kind == .unknown ? "" : accessory.kind.displayName, accessory.room]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -43,7 +43,7 @@ struct AccessoryDetailView: View {
                 codeCard
 
                 let facts = [("Ürün adı", details.productName == accessory.displayName ? "" : details.productName),
-                             ("Üretici", details.manufacturer), ("Model", details.model),
+                             ("Üretici", Accessory.brand(details.manufacturer)), ("Model", details.model),
                              ("Apple Ev", accessory.homeName ?? ""), ("Aygıt yazılımı", accessory.firmware ?? "")]
                     .filter { !$0.1.isEmpty }
                 card {
@@ -160,30 +160,7 @@ struct AccessoryDetailView: View {
                 }
             }
         }
-        .sheet(isPresented: $showCode) {
-            NavigationStack {
-                ScrollView {
-                    VStack(spacing: 22) {
-                        if let payload = accessory.setupPayload {
-                            QRCodeCard(payload: payload, standard: accessory.ecosystem)
-                        }
-                        Text(accessory.setupCode)
-                            .font(.title.bold().monospacedDigit()).textSelection(.enabled)
-                        Button(copied ? "Kopyalandı" : "Kodu kopyala",
-                               systemImage: copied ? "checkmark" : "doc.on.doc", action: copyCode)
-                            .buttonStyle(.borderedProminent)
-                        if let id = accessory.setupID { Text("Kurulum kimliği · \(id)") }
-                        if let payload = accessory.setupPayload {
-                            Text(payload).font(.caption.monospaced()).textSelection(.enabled)
-                        }
-                    }.padding().frame(maxWidth: .infinity)
-                }
-                .navigationTitle(accessory.ecosystem.displayName)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("Bitti") { showCode = false } }
-            }
-            .presentationDetents(accessory.setupPayload == nil ? [.medium, .large] : [.large])
-        }
+        .sheet(isPresented: $showCode) { SetupCodeSheet(accessory: accessory) }
         .onAppear { HomeTrace.record(.detail) }
         .sheet(isPresented: $addingSerial) {
             SerialEditor(item: accessory)
@@ -281,6 +258,45 @@ private struct PairingMark: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .accessibilityHidden(true)
+    }
+}
+
+struct SetupCodeSheet: View {
+    let accessory: Accessory
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    if let payload = accessory.setupPayload {
+                        QRCodeCard(payload: payload, standard: accessory.ecosystem)
+                    }
+                    Text(accessory.setupCode)
+                        .font(.title.bold().monospacedDigit()).textSelection(.enabled)
+                    Button(copied ? "Kopyalandı" : "Kodu kopyala", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                        CodeClipboard.copy(accessory.setupCode)
+                        copied = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .sensoryFeedback(.success, trigger: copied) { _, now in now }
+                    if let id = accessory.setupID { Text("Kurulum kimliği · \(id)") }
+                    if let payload = accessory.setupPayload {
+                        Text(payload).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }.padding().frame(maxWidth: .infinity)
+            }
+            .navigationTitle(accessory.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Bitti") { dismiss() } }
+        }
+        .presentationDetents(accessory.setupPayload == nil ? [.medium, .large] : [.large])
+        .task(id: copied) {
+            guard copied else { return }
+            do { try await Task.sleep(for: CodeClipboard.notice) } catch { return }
+            copied = false
+        }
     }
 }
 

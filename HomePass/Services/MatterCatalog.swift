@@ -40,7 +40,8 @@ struct MatterCatalog: Decodable {
             case 0x2b: .fan
             case 0x2d: .airPurifier
             case 0x72: .airConditioner
-            case 0x15, 0x106, 0x107, 0x302, 0x307, 0x74: .sensor
+            // Contact, light, motion, temperature, humidity, air, water, freeze, rain, smoke and CO.
+            case 0x15, 0x106, 0x107, 0x302, 0x307, 0x74, 0x2c, 0x41, 0x43, 0x44, 0x76: .sensor
             default: .unknown
             }
         }

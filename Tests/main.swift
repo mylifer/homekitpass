@@ -280,3 +280,7 @@ func tryCount(_ context: ModelContext) -> Int {
 }
 try checkHomeRefresh()
 print("Repeated 150-device Home refresh OK")
+
+precondition(Accessory.brand("Big Field Global PTE. Ltd.") == "Tapo" && Accessory.brand("IKEA of Sweden") == "IKEA")
+precondition(Accessory.brand("Allra Limited") == "Allra" && Accessory.brand("MULTI IR TECHNOLOGY CO., LTD") == "MULTI IR TECHNOLOGY")
+precondition(Accessory.brand("Aqara") == "Aqara" && Accessory.brand("") == "")

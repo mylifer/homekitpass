@@ -244,7 +244,7 @@ struct AccessoryRow: View {
                             .foregroundStyle(.yellow)
                     }
                 }
-                Text([accessory.setupCode.isEmpty ? "Kod eksik" : mask ? accessory.ecosystem.displayName : accessory.setupCode, accessory.manufacturer]
+                Text([accessory.setupCode.isEmpty ? "Kod eksik" : mask ? accessory.ecosystem.displayName : accessory.setupCode, accessory.brand]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .lineLimit(2)
                     .font(.subheadline.monospacedDigit())
@@ -288,11 +288,20 @@ struct CopyCodeButton: View {
 }
 
 struct CategoryIcon: View {
-    let category: AccessoryCategory
+    let symbol: String
     var size: CGFloat = 42
 
+    init(category: AccessoryCategory, size: CGFloat = 42) {
+        self.init(symbol: category.symbolName, size: size)
+    }
+
+    init(symbol: String, size: CGFloat = 42) {
+        self.symbol = symbol
+        self.size = size
+    }
+
     var body: some View {
-        Image(systemName: category.symbolName)
+        Image(systemName: symbol)
             .font(.system(size: size * 0.45, weight: .medium))
             .foregroundStyle(Color.accentColor)
             .frame(width: size, height: size)

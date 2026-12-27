@@ -35,6 +35,32 @@ extension Accessory {
         return label.isEmpty ? "Oda seçilmemiş" : label
     }
 
+    // The catalogue lists legal company names. This is what people call the brand.
+    var brand: String { Self.brand(manufacturer) }
+
+    static func brand(_ manufacturer: String) -> String {
+        let known = ["Big Field Global": "Tapo", "IKEA of Sweden": "IKEA", "Hangzhou Ezviz": "EZVIZ",
+                     "Anker Innovations": "Anker", "GE Lighting": "GE Lighting", "Bosch / Siemens": "Bosch / Siemens"]
+        if let match = known.first(where: { manufacturer.lowercased().hasPrefix($0.key.lowercased()) }) { return match.value }
+        var name = manufacturer
+        while let end = name.range(of: #"[\s,]+(co|ltd|limited|inc|llc|gmbh|corp|corporation|company|ab|as|pte)\.?,?$"#, options: [.regularExpression, .caseInsensitive]) {
+            name.removeSubrange(end)
+        }
+        return name
+    }
+
+    // Records saved before a product type was known still get the right picture.
+    var kind: AccessoryCategory {
+        guard category == .unknown else { return category }
+        return MatterCatalog.shared?.identify(model: model, vendor: manufacturer)?.category ?? .unknown
+    }
+
+    var symbolName: String {
+        let words = (name + " " + (productName ?? "")).lowercased(with: Locale(identifier: "tr_TR"))
+        let water = ["water", "leak", "flood", "sızıntı", "su sens", "su kaçağ"].contains { words.contains($0) }
+        return kind == .sensor && water ? "drop" : kind.symbolName
+    }
+
     func daysUntil(_ date: Date?, from now: Date = .now) -> Int? {
         guard let date else { return nil }
         let calendar = Calendar.current
