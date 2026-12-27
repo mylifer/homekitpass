@@ -64,7 +64,7 @@ struct AccessoryDetailView: View {
                         }
                         .task(id: copiedSerial) {
                             guard copiedSerial else { return }
-                            try? await Task.sleep(for: .seconds(2))
+                            try? await Task.sleep(for: CodeClipboard.notice)
                             copiedSerial = false
                         }
                     }
@@ -264,7 +264,7 @@ struct AccessoryDetailView: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         copied = true
         Task {
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: CodeClipboard.notice)
             copied = false
         }
     }

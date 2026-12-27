@@ -128,7 +128,8 @@ struct AccessoryListView: View {
                                             .font(.caption.weight(.medium).monospacedDigit())
                                             .foregroundStyle(item.setupCode.isEmpty ? Color.orange : Color.secondary)
                                             .frame(maxWidth: .infinity, alignment: .leading)
-                                    }.padding(16).vaultGlass()
+                                    }.padding(16)
+                                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 }.buttonStyle(.plain).origin(item.uuid, in: space, enabled: !reduce)
                                 .overlay(alignment: .bottomTrailing) {
                                     if !item.setupCode.isEmpty { CopyCodeButton(accessory: item).padding(2) }
@@ -280,7 +281,7 @@ struct CopyCodeButton: View {
         .sensoryFeedback(.success, trigger: copied) { _, now in now }
         .task(id: copied) {
             guard copied else { return }
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            do { try await Task.sleep(for: CodeClipboard.notice) } catch { return }
             copied = false
         }
     }
