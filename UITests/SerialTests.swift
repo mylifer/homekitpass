@@ -116,11 +116,6 @@ final class SerialTests: XCTestCase {
         app.buttons["Bitti"].tap()
         app.swipeUp()
         keep("detay-alt", app)
-        XCUIDevice.shared.appearance = .dark
-        app.swipeDown()
-        sleep(1)
-        keep("detay-karanlik", app)
-        XCUIDevice.shared.appearance = .light
     }
 
     @MainActor
@@ -153,6 +148,8 @@ final class SerialTests: XCTestCase {
     // What a tapped reminder does, starting on another tab and with codes hidden.
     @MainActor
     func testReminder() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
         let app = start(["-tapReminder", "Perde", "-previewTab", "3", "-maskPIN", "YES"])
         XCTAssertTrue(app.staticTexts["Perde"].firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["Kodu göster"].waitForExistence(timeout: 5))
@@ -162,5 +159,28 @@ final class SerialTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["907-31-564"].firstMatch.waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["HomePass"].waitForExistence(timeout: 8))
+    }
+
+    // A backup needs no password unless one is asked for.
+    @MainActor
+    func testBackup() {
+        let app = start(["-previewTab", "3"])
+        let automatic = app.buttons["Otomatik yedek"]
+        for _ in 0..<4 where !automatic.waitForExistence(timeout: 5) || !automatic.isHittable { app.swipeUp() }
+        keep("ayarlar-yedek", app)
+        automatic.tap()
+        let choose = app.buttons["Klasör seç ve etkinleştir"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 8))
+        XCTAssertTrue(choose.isEnabled)
+        keep("otomatik-yedek", app)
+        app.switches["Parola ile koru"].switches.firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields["Parola tekrarı"].waitForExistence(timeout: 5))
+        XCTAssertFalse(choose.isEnabled)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Yedek oluştur"].tap()
+        // The system's save sheet, straight away.
+        XCTAssertTrue(app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].waitForExistence(timeout: 20)
+                      || app.buttons["Kaydet"].exists || app.buttons["Taşı"].exists || app.buttons["Save"].exists)
+        keep("kaydet", app)
     }
 }

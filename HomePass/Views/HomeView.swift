@@ -106,7 +106,7 @@ struct HomeView: View {
         if autoFailed { return "Otomatik yedekleme başarısız" }
         let last = max(lastBackup, autoDate)
         guard let latest = items.map(\.updatedAt).max(), latest.timeIntervalSince1970 > last else { return nil }
-        return last == 0 ? "İlk parolalı yedeğini oluştur" : "Yedeklenmemiş değişiklikler var"
+        return last == 0 ? "İlk yedeğini oluştur" : "Yedeklenmemiş değişiklikler var"
     }
 
     private func count(_ shelf: HomeShelf) -> Int { items.filter(shelf.filter(items)).count }

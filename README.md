@@ -22,7 +22,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 - Tara sekmesi en fazla 20 fotoğrafı sırayla işler. Her fotoğrafta tek etiket kullanın. Aynı model önerilerini doğrulamadan kaydetmeyin.
 - Ayarlar → Son Silinenler bölümünde 30 gün içinde geri yükleme yapılabilir. Süresi dolan kayıtlar uygulama etkinleştiğinde temizlenir. Önceki dışa aktarımlar değişmez.
 - PDF raporunda kurulum kodu alanı ve ekler bulunmaz. Cihaz adları ve oda bilgileri paylaşılacağı için dosyayı göndermeden önce kontrol edin.
-- Ayarlar → Otomatik parolalı yedek isteğe bağlıdır. Bu özellik için belirlenen parola yalnızca cihazın Anahtar Zinciri’nde tutulur. Seçilen klasöre, değişiklik olduğunda uygulama açıkken günde bir ayrı şifreli dosya yazılır. Dosyaları saklama süresini siz yönetirsiniz. Geri yükleme için parolayı ayrıca saklayın.
+- Ayarlar → Otomatik yedek isteğe bağlıdır. Seçilen klasöre, değişiklik olduğunda uygulama açıkken günde bir ayrı dosya yazılır. **Parola ile koru** açılırsa dosyalar şifrelenir ve parola yalnızca cihazın Anahtar Zinciri’nde tutulur. Parolasız dosyalarda kodlar açık durur. Dosyaları saklama süresini siz yönetirsiniz.
 - iOS 26’da cam yüzeyler, iOS 18 ve üstünde yakınlaşma geçişleri kullanılır. Hareketi Azalt özel animasyonları sınırlar.
 
 ## Gereksinimler
@@ -45,7 +45,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 
 ## Yedekleme (ücretsiz)
 
-Uygulamada **Ayarlar → Parolalı yedek oluştur** seçeneğini kullanın. En az 10 karakterlik parolayı güvenli bir yere kaydedin. Elle dışa aktarım parolası saklanmaz ve sıfırlanamaz. Açılan Dosyalar penceresinden:
+Uygulamada **Ayarlar → Yedek oluştur** seçeneğini kullanın. Dosyayı şifrelemek isterseniz **Parolalı yedek oluştur**’u seçip en az 10 karakterlik parolayı güvenli bir yere kaydedin. Bu parola saklanmaz ve sıfırlanamaz. Açılan Dosyalar penceresinden:
 
 - **iCloud Drive** → otomatik olarak Apple hesabınıza yüklenir.
 - **Google Drive** → iPhone'da Google Drive uygulaması yüklüyse Dosyalar'da konum olarak görünür (Dosyalar > ••• > Düzenle ile etkinleştirin).
@@ -88,7 +88,7 @@ Proje Xcode 16'nın klasör senkronizasyonunu kullanır; `HomePass/` klasörüne
 
 Matter QR kodlarındaki ve 21 haneli geçerli manuel kodlardaki VID/PID çifti, [CSA Distributed Compliance Ledger](https://on.dcl.csa-iot.org/) kayıtlarının uygulamaya dahil edilen kopyasında aranır. Tarama sırasında bir sunucuya veri gönderilmez. Üretici için vendorName, ürün adı için productName, model için varsa partNumber kullanılır. Ürün adını ve diğer alanları kaydetmeden önce düzeltebilirsiniz. Önceki kayıtlar için düzenleme ekranındaki katalog satırına dokunarak boş alanları tamamlayabilirsiniz.
 
-HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Matter QR kodunda isteğe bağlı seri numarası varsa okunur. **Düzenle → Seri numarasını tara** ile S/N yazısını veya barkodu kameradan, fotoğraftan ya da kayıtlı ekten okuyun. Etiketteki seri numarasıyla karşılaştırıp seçin ve kaydedin. İşlem cihazda gerçekleşir. Kurulum koduyla karışabilen 8, 11 ve 21 haneli etiketsiz sayılar için S/N yazısını da gösterin. **Seri numarası eksik** filtresiyle kalan kayıtları bulun. Şifresiz JSON aktarımında fotoğraflar ve kodlar açık olarak saklanır. Parolalı yedek önerilir.
+HomeKit QR kodundan kategori ve kurulum kimliği okunabilir. Sekiz haneli HomeKit veya 11 haneli Matter kodu tek başına ürün eşleştirmeye yetmez. Matter QR kodunda isteğe bağlı seri numarası varsa okunur. **Düzenle → Seri numarasını tara** ile S/N yazısını veya barkodu kameradan, fotoğraftan ya da kayıtlı ekten okuyun. Etiketteki seri numarasıyla karşılaştırıp seçin ve kaydedin. İşlem cihazda gerçekleşir. Kurulum koduyla karışabilen 8, 11 ve 21 haneli etiketsiz sayılar için S/N yazısını da gösterin. **Seri numarası eksik** filtresiyle kalan kayıtları bulun. Parolasız yedekte fotoğraflar ve kodlar açık olarak saklanır.
 
 Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` çalıştırın. macOS üzerinde `bash Scripts/check-products.sh` ile örnek taramaları ve eski yedeklerin uyumluluğunu doğrulayın.
 

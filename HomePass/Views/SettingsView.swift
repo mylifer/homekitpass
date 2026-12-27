@@ -21,7 +21,6 @@ struct SettingsView: View {
     @State private var passwordPrompt = false
     @State private var submitted = false
     @State private var busy = false
-    @State private var confirmPlain = false
     @AppStorage(HomeTrace.key) private var history = ""
     @State private var exportedAt = Date()
 
@@ -61,18 +60,18 @@ struct SettingsView: View {
                             Label("Yedeklenmemiş değişiklikler var", systemImage: "clock").foregroundStyle(.orange)
                         }
                     }
-                    NavigationLink("Otomatik parolalı yedek") { BackupOptions() }
+                    NavigationLink("Otomatik yedek") { BackupOptions() }
+                    Button("Yedek oluştur", systemImage: "square.and.arrow.up") { export(password: nil) }
+                        .disabled(accessories.isEmpty)
                     Button("Parolalı yedek oluştur", systemImage: "lock.doc") {
                         pending = nil
                         passwordPrompt = true
                     }.disabled(accessories.isEmpty)
                     Button("Yedekten geri yükle", systemImage: "square.and.arrow.down") { showImporter = true }
-                    Button("Şifresiz JSON aktar", systemImage: "doc") { confirmPlain = true }
-                        .disabled(accessories.isEmpty)
                 } header: {
                     Text("Yedekleme")
                 } footer: {
-                    Text("Parolalı yedek aktif kayıtları, kodları ve fotoğrafları birlikte korur. Son silinenler yedeğe dahil edilmez. Parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
+                    Text("Yedek; kayıtları, kodları ve fotoğrafları birlikte saklar. Son silinenler dahil edilmez. Parolasız yedeği dosyaya erişebilen herkes okuyabilir. Parolalı yedekte parolanı unutursan kurtarılamaz. Geri yüklerken aynı kaydın daha yeni sürümü korunur.")
                 }
 
                 if !history.isEmpty {
@@ -90,9 +89,6 @@ struct SettingsView: View {
             .disabled(busy)
             .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
             .interactiveDismissDisabled(busy)
-            .confirmationDialog("Şifresiz yedek oluşturulsun mu?", isPresented: $confirmPlain, titleVisibility: .visible) {
-                Button("Şifresiz aktar", role: .destructive) { export(password: nil) }
-            } message: { Text("Dosyaya erişebilen herkes kurulum kodlarını, ev bilgilerini ve fotoğrafları görebilir.") }
             .sheet(isPresented: $passwordPrompt, onDismiss: clearPrompt) {
                 NavigationStack {
                     Form {
