@@ -188,15 +188,10 @@ struct AccessoryDetailView: View {
                     Label("Kod ekle", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                 }.buttonStyle(.borderedProminent)
             } else {
-                HStack(spacing: 6) {
-                    PairingMark(standard: accessory.ecosystem, size: 20)
-                    Text("\(accessory.ecosystem.displayName) kurulum kodu").font(.subheadline)
-                }.foregroundStyle(.secondary)
                 let hidden = mask && !revealed
-                Text(hidden ? String(accessory.setupCode.map { $0.isNumber ? "•" : $0 }) : accessory.setupCode)
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .contentTransition(.opacity)
+                PairingLabel(standard: accessory.ecosystem, code: accessory.setupCode, hidden: hidden)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(hidden ? "Kod gizli" : accessory.setupCode)
                 if mask {
                     Button(revealed ? "Kodu gizle" : "Kodu göster", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() }
@@ -258,6 +253,28 @@ private struct PairingMark: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .accessibilityHidden(true)
+    }
+}
+
+// Looks like the sticker that comes with the device: the mark, then the code in two rows.
+private struct PairingLabel: View {
+    let standard: Ecosystem
+    let code: String
+    let hidden: Bool
+
+    var body: some View {
+        let digits = SetupCodeFormatter.digits(code)
+        let text = standard == .homeKit && digits.count == 8 ? "\(digits.prefix(4))\n\(digits.suffix(4))" : code
+        HStack(spacing: 9) {
+            PairingMark(standard: standard, size: 46)
+            Text(hidden ? String(text.map { $0.isNumber ? "•" : $0 }) : text)
+                .lineLimit(2).minimumScaleFactor(0.6)
+        }
+        .font(.system(.title2, design: .monospaced).bold())
+        .foregroundStyle(.black)
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(.white, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.black, lineWidth: 3))
     }
 }
 

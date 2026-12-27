@@ -203,6 +203,16 @@ final class SerialTests: XCTestCase {
             sleep(1)
             keep(dark ? "qr-karanlik" : "qr-aydinlik", app)
             app.buttons["Bitti"].tap()
+            for (name, code) in [("KLIPPBOK", "1234-567-8901"), ("Tapo", "123-45-678")] {
+                let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT label ENDSWITH 'QR kodu' AND NOT label ENDSWITH 'kopyala'", name)).firstMatch
+                XCTAssertTrue(card.waitForExistence(timeout: 8))
+                card.tap()
+                XCTAssertTrue(app.buttons["Kopyala"].waitForExistence(timeout: 8))
+                XCTAssertTrue(app.staticTexts[code].firstMatch.exists)
+                sleep(1)
+                keep("etiket-\(name)-\(dark ? "karanlik" : "aydinlik")", app)
+                app.navigationBars.buttons.firstMatch.tap()
+            }
             app.terminate()
         }
     }
