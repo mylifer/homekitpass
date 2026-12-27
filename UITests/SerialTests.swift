@@ -186,6 +186,44 @@ final class SerialTests: XCTestCase {
         keep("kaydet", app)
     }
 
+    // A copied picture replaces the symbol on the device page and in the list.
+    @MainActor
+    func testPicture() {
+        for dark in [false, true] {
+            let app = start(["-longNames", "YES", "-previewDark", dark ? "YES" : "NO"])
+            let look = dark ? "karanlik" : "aydinlik"
+            let all = app.buttons["Tümü, 2 kayıt"]
+            XCTAssertTrue(all.waitForExistence(timeout: 30))
+            all.tap()
+            app.staticTexts["KLIPPBOK water leak sensor"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Görsel bul"].waitForExistence(timeout: 8))
+            sleep(1)
+            keep("gorselsiz-\(look)", app)
+            app.buttons["Görsel bul"].tap()
+            let field = app.textFields["Marka ve model"]
+            XCTAssertTrue(field.waitForExistence(timeout: 8))
+            XCTAssertEqual(field.value as? String, "IKEA KLIPPBOK water leak sensor E2493")
+            XCTAssertFalse(app.buttons["Kaydet"].isEnabled)
+            sleep(1)
+            keep("gorsel-bul-\(look)", app)
+            let paste = app.buttons.matching(NSPredicate(format: "label IN {'Yapıştır', 'Paste'}")).firstMatch
+            XCTAssertTrue(paste.waitForExistence(timeout: 8))
+            paste.tap()
+            XCTAssertTrue(app.switches["Arka planı sil"].waitForExistence(timeout: 20))
+            sleep(1)
+            keep("gorsel-secildi-\(look)", app)
+            app.buttons["Kaydet"].tap()
+            XCTAssertTrue(app.buttons["Kopyala"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.buttons["Görsel bul"].exists)
+            sleep(1)
+            keep("gorselli-\(look)", app)
+            app.navigationBars.buttons.firstMatch.tap()
+            sleep(2)
+            keep("gorselli-liste-\(look)", app)
+            app.terminate()
+        }
+    }
+
     // Real product names, one of them saved before its type was known.
     @MainActor
     func testCards() {

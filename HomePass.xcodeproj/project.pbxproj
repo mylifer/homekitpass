@@ -203,8 +203,8 @@
 				INFOPLIST_FILE = "HomePass-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Pinhane;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "HomeKit ve Matter kurulum kodlarını taramak için kamera kullanılır.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Kurulum kodu içeren fotoğrafları okumak için kullanılır.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Kurulum kodlarını taramak ve cihaz fotoğrafı çekmek için kamera kullanılır.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Kurulum kodunu okumak ve cihaz görseli seçmek için fotoğraflar kullanılır.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -240,8 +240,8 @@
 				INFOPLIST_FILE = "HomePass-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Pinhane;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSCameraUsageDescription = "HomeKit ve Matter kurulum kodlarını taramak için kamera kullanılır.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Kurulum kodu içeren fotoğrafları okumak için kullanılır.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Kurulum kodlarını taramak ve cihaz fotoğrafı çekmek için kamera kullanılır.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Kurulum kodunu okumak ve cihaz görseli seçmek için fotoğraflar kullanılır.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

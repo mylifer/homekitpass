@@ -18,7 +18,7 @@ HomeKit ve Matter cihazlarının kurulum kodlarını fiziksel kart/etiket yerine
 ## Envanter ve gizlilik
 
 - Ana Sayfa kodu eksik cihazları, çakışan seri numaralarını, yaklaşan bakım ve garantileri gösterir. Apple Ev’den gelen erişim durumu ve pil, son içe aktarma veya yenileme sırasındaki bilgilerdir.
-- Cihazlar sekmesinde kart ve liste arasında geçiş yapın. Detay → Envanter → Düzenle ile ürün ve fatura fotoğrafı ekleyin. Fiş toplamının ürün bedeliyle eşleştiğini kontrol edin. Harcamalar para birimi bazında ayrı tutulur.
+- Cihazlar sekmesinde kart ve liste arasında geçiş yapın. Cihaz sayfasındaki **Görsel bul** ile internetten kopyaladığınız ya da kendi çektiğiniz görseli ekleyin; arka plan cihazda silinir. Arama sitesine yalnızca ekranda görünen marka ve model yazısı gider. Detay → Envanter → Düzenle ile fatura fotoğrafı ekleyin. Fiş toplamının ürün bedeliyle eşleştiğini kontrol edin. Harcamalar para birimi bazında ayrı tutulur.
 - Tara sekmesi en fazla 20 fotoğrafı sırayla işler. Her fotoğrafta tek etiket kullanın. Aynı model önerilerini doğrulamadan kaydetmeyin.
 - Ayarlar → Son Silinenler bölümünde 30 gün içinde geri yükleme yapılabilir. Süresi dolan kayıtlar uygulama etkinleştiğinde temizlenir. Önceki dışa aktarımlar değişmez.
 - PDF raporunda kurulum kodu alanı ve ekler bulunmaz. Cihaz adları ve oda bilgileri paylaşılacağı için dosyayı göndermeden önce kontrol edin.
@@ -96,7 +96,7 @@ Kataloğu güncellemek için depo kökünde `python3 Scripts/matter_catalog.py` 
 
 - **+ → Apple Ev’den aktar** ile izin verin. Birden fazla ev ve odada arama yapabilirsiniz. Seçilen cihazlar Pinhane’ye eklenir. Uygulama Apple Ev’e yazmaz. Ev erişimi yalnızca bu özelliği açtığınızda istenir.
 - Mevcut bir kayıtta **Düzenle → Apple Ev ile eşleştir** seçeneği boş bilgileri tamamlar. Apple Ev eşleştirme kodlarını sağlamaz. Seri numarası için yalnızca iOS’un sunduğu aksesuar bilgileri kontrol edilir. Apple iOS 11’den beri bu alanı desteklemiyor. Boş kalırsa QR ile birlikte S/N yazısını veya seri numarası etiketli barkodu gösterin. **Kodu eksik** filtresinden etiket ekleyin veya **+ → Kod tara** ile cihazı seçin.
-- **Bağlı kayıtları güncelle** arama sonucunda görünen bağlı cihazların ad ve oda bilgilerini onayınızla yeniler. Kendi verdiğiniz isimler değişebilir. Kodlar ve notlar korunur. Apple Ev’den silinen cihazların HomePass kayıtları kalır.
+- **Bağlı kayıtları güncelle** arama sonucunda görünen bağlı cihazların ad ve oda bilgilerini onayınızla yeniler. Kendi verdiğiniz isimler değişebilir. Kodlar ve notlar korunur. Apple Ev’den silinen cihazların Pinhane kayıtları kalır.
 - Cihazda çalıştırmak için Apple Developer hesabındaki ilgili uygulama kimliğinde HomeKit yeteneği ve uygun profil gerekir. Manuel TestFlight iş akışı gerektiğinde yalnızca bu kimlikte HomeKit yeteneğini etkinleştirip yeni profil ister. API yetkisi yetersizse hesap yöneticisi bu yeteneği etkinleştirmelidir. İmzalanan sürümü dahili gruba eklemeden önce Apple’ın şifreleme sorularını kullanılan sürüme göre değerlendirin.
 
 ## Gizlilik ve kurtarma

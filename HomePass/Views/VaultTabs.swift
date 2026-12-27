@@ -76,9 +76,8 @@ struct ProductImage: View {
     let item: Accessory
     var size: CGFloat = 48
     var body: some View {
-        if let data = item.devicePhoto, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFill()
-                .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.28))
+        if let data = item.devicePhoto {
+            PictureView(data: data, size: size)
         } else {
             CategoryIcon(symbol: item.symbolName, size: size)
         }

@@ -18,6 +18,7 @@ struct AccessoryDetailView: View {
     @State private var revealed = false
     @State private var printConfirm = false
     @State private var showPhoto = false
+    @State private var findPicture = false
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var resolvedDetails: AccessoryDraft {
@@ -31,11 +32,19 @@ struct AccessoryDetailView: View {
         ScrollView {
             VStack(spacing: 16) {
                 VStack(spacing: 6) {
-                    ProductImage(item: accessory, size: 88).padding(.bottom, 6)
+                    Button { findPicture = true } label: {
+                        ProductImage(item: accessory, size: accessory.devicePhoto == nil ? 88 : 132)
+                    }
+                    .buttonStyle(.plain).padding(.bottom, 6)
+                    .accessibilityLabel("Cihaz görseli")
                     Text(accessory.displayName).font(.title2.bold())
                     Text([accessory.kind == .unknown ? "" : accessory.kind.displayName, accessory.room]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
+                    if accessory.devicePhoto == nil {
+                        Button("Görsel bul", systemImage: "photo.badge.plus") { findPicture = true }
+                            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).padding(.top, 4)
+                    }
                 }
                 .multilineTextAlignment(.center)
                 .padding(.bottom, 8)
@@ -128,6 +137,7 @@ struct AccessoryDetailView: View {
                         accessory.isFavorite.toggle()
                         accessory.updatedAt = Date()
                     }
+                    Button(accessory.devicePhoto == nil ? "Görsel ekle" : "Görseli değiştir", systemImage: "photo") { findPicture = true }
                     if accessory.setupPayload != nil {
                         Button("QR etiketi yazdır", systemImage: "printer") { printConfirm = true }
                     }
@@ -161,6 +171,7 @@ struct AccessoryDetailView: View {
             }
         }
         .sheet(isPresented: $showCode) { SetupCodeSheet(accessory: accessory) }
+        .sheet(isPresented: $findPicture) { ProductPictureSheet(item: accessory, product: details.productName) }
         .onAppear { HomeTrace.record(.detail) }
         .sheet(isPresented: $addingSerial) {
             SerialEditor(item: accessory)

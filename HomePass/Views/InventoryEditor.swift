@@ -162,11 +162,16 @@ struct InventoryEditor: View {
     @MainActor private func load(_ pick: PhotosPickerItem, invoice: Bool) async {
         busy = true
         defer { busy = false }
-        let size: CGFloat = invoice ? 2000 : 700
-        guard let data = try? await pick.loadTransferable(type: Data.self), let image = UIImage(data: data),
-              let thumb = await image.byPreparingThumbnail(ofSize: CGSize(width: size, height: size)),
+        guard let data = try? await pick.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+            error = "Fotoğraf açılamadı."; return
+        }
+        if !invoice {
+            guard let ready = await ProductPicture.prepare(image) else { error = "Fotoğraf açılamadı."; return }
+            draft.photo = ready.cut ?? ready.plain
+            return
+        }
+        guard let thumb = await image.byPreparingThumbnail(ofSize: CGSize(width: 2000, height: 2000)),
               let jpeg = thumb.jpegData(compressionQuality: 0.87) else { error = "Fotoğraf açılamadı."; return }
-        if !invoice { draft.photo = jpeg; return }
         draft.receipt = jpeg
         let lines = await Task.detached {
             let request = VNRecognizeTextRequest()

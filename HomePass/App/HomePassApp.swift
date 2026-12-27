@@ -47,6 +47,15 @@ extension HomePassApp {
             let strip = Accessory(name: "Tapo Smart Light Strip, Multicolor", setupCode: "123-45-678", category: .lightbulb,
                                   manufacturer: "Big Field Global PTE. Ltd.", model: "L930")
             for item in [leak, strip] { container.mainContext.insert(item) }
+            // Stands in for a picture copied from a web page.
+            let format = UIGraphicsImageRendererFormat()
+            format.opaque = false
+            UIPasteboard.general.image = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 600), format: format).image { _ in
+                UIColor(white: 0.93, alpha: 1).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 150, y: 40, width: 300, height: 520), cornerRadius: 150).fill()
+                UIColor(white: 0.55, alpha: 1).setFill()
+                UIBezierPath(ovalIn: CGRect(x: 260, y: 360, width: 80, height: 80)).fill()
+            }
         } else { sampleDevices(container.mainContext) }
         try! container.mainContext.save()
         return container

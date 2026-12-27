@@ -40,3 +40,12 @@ jobs:
           plutil -extract UILaunchScreen.UIColorName raw "$app/Info.plist" | grep -Fx LaunchBackground
           plutil -extract NSBonjourServices.0 raw "$app/Info.plist" | grep -Fx _hap._tcp
           find ~/Library/Developer/Xcode/DerivedData -path '*/Debug-iphonesimulator/HomePass.app/MatterCatalog.json' | grep 'MatterCatalog.json'
+      - name: Arka plan silmeyi dene
+        continue-on-error: true
+        run: bash Scripts/check-cutout.sh cutout
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cutout
+          path: cutout
+          retention-days: 1
+          if-no-files-found: ignore
