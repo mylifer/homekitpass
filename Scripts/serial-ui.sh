@@ -35,4 +35,9 @@ mkdir -p captures
 ) &
 monitor=$!
 trap 'kill "$monitor" 2>/dev/null || true' EXIT
-xcodebuild test -project HomePass.xcodeproj -scheme SerialUITests -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO -only-testing:SerialUITests -resultBundlePath SerialResult.xcresult SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY'
+only=(-only-testing:SerialUITests)
+if [[ -n "${TESTS:-}" ]]; then
+  only=()
+  for name in $TESTS; do only+=("-only-testing:SerialUITests/SerialTests/$name"); done
+fi
+xcodebuild test -project HomePass.xcodeproj -scheme SerialUITests -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO "${only[@]}" -resultBundlePath SerialResult.xcresult SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG PREVIEW_INVENTORY'

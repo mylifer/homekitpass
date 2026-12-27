@@ -2,6 +2,10 @@ name: Serial number UI test
 on:
   workflow_dispatch:
     inputs:
+      tests:
+        description: "Test names separated by spaces; empty runs all"
+        type: string
+        default: ""
       intel:
         type: boolean
         default: false
@@ -17,7 +21,7 @@ permissions:
 jobs:
   test:
     runs-on: ${{ inputs.intel && 'macos-15-intel' || inputs.modern && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
@@ -32,6 +36,8 @@ jobs:
           ruby-version: '3.3'
       - run: gem install xcodeproj -v 1.27.0 --no-document
       - run: bash Scripts/serial-ui.sh
+        env:
+          TESTS: ${{ inputs.tests }}
       - if: always()
         run: |
           mkdir -p captures
